@@ -8,8 +8,20 @@ export const SKILLS = {
   medium: { name: 'Medium', aim: 0.115, turn: 8, lead: 0.6, dodge: 0.36, think: 0.2, see: 620, retreat: 0.28, idle: 0.12, styles: ['random', 'themed', 'greedy'], text: 'Decent aim, dodge about one shot in three, and usually follow a theme.' },
   hard: { name: 'Hard', aim: 0.05, turn: 14, lead: 1, dodge: 0.72, think: 0.11, see: 660, retreat: 0.36, idle: 0, styles: ['combo', 'greedy', 'themed'], text: 'Lead their shots, dodge most of them, and look for card combinations.' },
 };
+// Known-good directions. Combo drafters lean towards whichever one their cards already suit.
+export const PLANS = {
+  'No plan (random)': '', 'Splinter storm': 'family.shatterbow.split.swarm.sharp.twin.echo.dandelion.kindling.quick.circle', 'Firestorm': 'flame.burn.flash.blast.scorch.wildfire.bellows.twin.quick.echo', 'Lightning web': 'overload.spark.conduct.thunder.eye.quick.twin.warm.split', 'One big arrow': 'single.siege.pierce.ret.heavy.crit.critd.broad.glass.fresh.long',
+  'Boomerang ring': 'orbit.ret.pierce.twin.undertow.quick.broad.tail.echo.leech', 'Deep winter': 'stand.freeze.chill.brittle.shatter.shell.quick.twin.sharp.snap', 'Dodge dancer': 'recall.double.wind.boots.step.fan.close.blade.vanish.snap.sharp', 'Blood pact': 'giant.price.leech.rage.herb.hide.bramble.glass.breath', 'Wall bouncer': 'kindling.bounce.homing.side.rear.twin.quick.sharp.swarm.split', 'Bow stands': 'sentry.twin.split.homing.echo.quick.crit.fork.skip',
+};
 // Greedy drafters like plain, immediate power. Hand-written, deliberately naive.
 const GREEDY = { heavy: 9, quick: 9, glass: 9, twin: 8, siege: 12, giant: 12, single: 10, crit: 8, stormbow: 10, broad: 6, pierce: 6, hide: 6, tail: 6, fresh: 5, finish: 5, echo: 9, sentry: 9, orbit: 8, price: 8 };
+
+const PLAN_LISTS = Object.entries(PLANS).filter(([k, v]) => v && !/winter|Dodge/.test(k)).map(([, v]) => v.split('.'));
+function planScore(a, id) { // how well a card fits the plan this build is closest to
+  let best = 0;
+  for (const p of PLAN_LISTS) { const at = p.indexOf(id); if (at < 0) continue; let own = 0; for (const q of p) own += Math.min(2, a.c[q] || 0); best = Math.max(best, (1 + own) * (1.3 - at / p.length)); }
+  return best;
+}
 
 export function draftPick(w, a, offer) {
   const r = w.rng;
@@ -23,7 +35,7 @@ export function draftPick(w, a, offer) {
     const c = CARD[id]; let s = r() * 0.9 + { c: 0, r: 0.8, e: 1.6 }[c.rar];
     if (a.style === 'greedy') s += GREEDY[id] || 2;
     else if (a.style === 'themed') s += c.theme === a.fav ? 6 : synergies(id, a.c).length * 0.15;
-    else { const sy = synergies(id, a.c); let k = 0; for (const o of sy) k += a.c[o] ** 0.7; s += k * 0.55 + (a.c[id] ? 0.5 : 0) + (GREEDY[id] || 2) * 0.12; }
+    else s += planScore(a, id) * 1.5 + (GREEDY[id] || 2) * 0.1;
     if (s > bs) { bs = s; best = id; }
   }
   return best;
