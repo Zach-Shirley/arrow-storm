@@ -82,7 +82,7 @@ export function stepSiege(w) {
       const [x, y] = edge(w); for (let i = 0; i < 1 + (k === 'crow' ? 2 : 0) && (i === 0 || w.queue[0] === 'crow'); i++) { if (i) w.queue.shift(); spawnMob(w, k, x + i * 26, y + i * 18); }
     }
     // Stalling is not a plan: slow waves overlap, and the last one gets angrier.
-    if (!w.queue.length && mobs && w.waveT > WAVE_MAX && w.wave !== LAST_WAVE && (w.wave + 1) % 5) { w.gap = 0.01; return; }
+    if (!w.queue.length && mobs && w.waveT > WAVE_MAX && w.wave % 5 && (w.wave + 1) % 5) { w.waveLog.push({ n: w.wave, t: w.waveT, hp: p.hp / p.maxHp }); w.gap = 0.01; return; }
     if (!w.queue.length && !mobs) {
       w.waveLog.push({ n: w.wave, t: w.waveT, hp: p.hp / p.maxHp }); w.boss = null; heal(p, p.maxHp * 0.12);
       if (w.fx) w.ev.push({ t: 'clear', n: w.wave });

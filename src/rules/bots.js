@@ -4,7 +4,7 @@ import { DT, TAU, clamp, angDiff, blocked } from './world.js';
 import { CARD, CARDS, synergies, THEMES } from './cards.js';
 
 export const SKILLS = {
-  easy: { name: 'Easy', aim: 0.24, turn: 4.5, lead: 0, dodge: 0.08, think: 0.34, see: 560, retreat: 0.15, idle: 0.35, styles: ['random'], text: 'Slow to react, aim wide, rarely dodge, and pick cards at random.' },
+  easy: { name: 'Easy', aim: 0.32, turn: 4, lead: 0, dodge: 0.05, think: 0.42, see: 520, retreat: 0.15, idle: 0.35, styles: ['random'], text: 'Slow to react, aim wide, rarely dodge, and pick cards at random.' },
   medium: { name: 'Medium', aim: 0.115, turn: 8, lead: 0.6, dodge: 0.36, think: 0.2, see: 620, retreat: 0.28, idle: 0.12, styles: ['random', 'themed', 'greedy'], text: 'Decent aim, dodge about one shot in three, and usually follow a theme.' },
   hard: { name: 'Hard', aim: 0.05, turn: 14, lead: 1, dodge: 0.72, think: 0.11, see: 660, retreat: 0.36, idle: 0, styles: ['combo', 'greedy', 'themed'], text: 'Lead their shots, dodge most of them, and look for card combinations.' },
 };

@@ -33,14 +33,15 @@ function start(o = {}) {
   toastQ.length = 0; toastT = 0; offer = null; state = 'play'; acc = 0; endT = 0; snap = true; mouse.down = false; dashQ = false; st.l = st.r = null; keys.clear(); hide(); hud.hidden = false; $('#bDash').hidden = !touch; feed.length = 0; $('#feed').innerHTML = ''; refreshBuild(); setMuteIcon();
   toast(mode === 'arena' ? 'Outlast 23 archers' : cp ? `Back to wave ${cp.wave + 1}` : 'Hold the field', mode === 'arena' ? 'Shoot straw targets to level up. Stay inside the red ring.' : touch ? 'Left thumb moves. Right thumb aims.' : 'Hold the mouse to draw and shoot. Space to dodge.', 3.4);
 }
-function checkpoint() { save.siegeRun = { wave: w.wave, order: me.order, lvl: me.lvl, xp: me.xp, rerolls: me.rerolls, hp: me.hp, breath: me.breath, by: me.by, t: w.t, map: w.map.id, diff: w.diff, bow: me.bow, st: { kills: me.kills, straw: me.straw, dealt: me.dealt, best: me.best } }; store(); }
+function checkpoint() { save.siegeRun = { wave: w.wave, order: me.order, lvl: me.lvl, xp: me.xp, rerolls: me.rerolls, hp: me.hp, breath: me.breath, by: me.by, t: w.t, map: w.map.id, diff: w.diff, bow: me.bow, st: { pending: me.pending, kills: me.kills, straw: me.straw, dealt: me.dealt, best: me.best } }; store(); }
 function result() {
   const themes = {}; for (const id of me.order) themes[CARD[id].theme] = (themes[CARD[id].theme] || 0) + 1;
   const cleared = w.mode === 'siege' ? (w.won && !w.endless ? LAST_WAVE : Math.max(startWave, w.waveLog.length ? w.waveLog[w.waveLog.length - 1].n : 0)) : 0;
   return { mode: w.mode, diff: w.diff, map: w.map.id, place: me.alive ? 1 : me.place, cleared, lvl: me.lvl, kills: me.kills, straw: me.straw, best: me.best, dealt: me.dealt, by: me.by, cards: me.c, themes, spoils: spoilsTaken, t: me.alive ? w.t : me.diedAt || w.t };
 }
+let redo = false;
 function finish() {
-  if (state === 'end') return; state = 'end'; const r = result(), won = r.mode === 'arena' ? r.place === 1 : w.won; save.runs++; const got = award(r);
+  if (state === 'end') return; state = 'end'; const r = result(), won = r.mode === 'arena' ? r.place === 1 : w.won; if (!redo) save.runs++; redo = false; const got = award(r);
   const key = `${r.mode}:${r.diff}`, prev = save.best[key], val = r.mode === 'arena' ? r.place : r.cleared, better = prev === undefined || (r.mode === 'arena' ? val < prev : val > prev); if (better) save.best[key] = val;
   if (r.mode === 'siege') { if (w.won && !w.endless) checkpoint(); else save.siegeRun = null; } store(); play(won ? 'win' : 'lose', 0.7);
   const head = r.mode === 'arena' ? (won ? 'Last archer standing' : `You placed ${r.place} of 24`) : won ? 'The straw army is beaten' : r.cleared ? `You cleared ${r.cleared} wave${r.cleared > 1 ? 's' : ''}` : 'Overrun on the first wave';
@@ -58,7 +59,7 @@ const buildList = (a) => { const ids = [...new Set(a.order)]; return ids.length 
 // ------------------------------------------------------------------ draft
 function openDraft() {
   offer = makeOffer(w, me); if (!offer.length) { me.pending = 0; offer = null; return; }
-  state = 'draft'; offerAt = performance.now(); play('level', 0.6); mouse.down = false; st.l = st.r = null; paintDraft();
+  state = 'draft'; offerAt = performance.now(); play('level', 0.6); mouse.down = false; st.l = st.r = null; drawSticks(); paintDraft();
 }
 function paintDraft() {
   const lvl = me.lvl - me.pending + 1;
@@ -91,7 +92,7 @@ function menu() {
 }
 const back = '<div class="row" style="margin-top:16px"><button class="on" data-a="back">Back</button></div>';
 function help() { show('shade', `<div class="panel"><h2>How to play</h2><p><b>Move</b> with WASD or the arrow keys. <b>Aim</b> with the mouse and <b>hold the button</b> to draw. The arrow flies at full draw, and keeps firing while you hold. Let go early for a quick, weak shot. <b>Dodge</b> with Space, Shift or right click: nothing can hurt you mid-dodge. <b>1 to 4</b> pick a card. <b>P</b> or Esc pauses, <b>M</b> mutes, <b>R</b> restarts from the results.</p><p><b>On a phone,</b> drag anywhere on the left half to move and on the right half to aim and shoot. With auto-aim on, you shoot the nearest target whenever your right thumb is up.</p>
-  <h3>How upgrades fit together</h3><p><b>Shards</b> are arrows made by an effect instead of your bow. A shard keeps everything your arrows have, deals ${SHARD_BASE * 100}% of your arrow damage and flies ${SHARD_RANGE * 100}% as far. A shard can make shards of its own, weaker again. Those cannot make more.</p><p><b>Bonuses add up.</b> Plain damage bonuses add together. Bonuses with a condition ("while", "above", "after") add together separately. Then the two totals multiply, so having some of each is strongest.</p><p><b>When an arrow stops,</b> it first turns back if it can, then bursts, then leaves fire, then circles you or sticks in the ground.</p><p><b>If you have over 110 arrows in the air,</b> new ones fold into the next arrow and make it bigger and stronger.</p><p><b>Every fifth level</b> offers only rare and epic cards, and choosing one gives you another reroll.</p>
+  <h3>How upgrades fit together</h3><p><b>Shards</b> are arrows made by an effect instead of your bow. A shard keeps everything your arrows have, deals ${SHARD_BASE * 100}% of your arrow damage and flies ${SHARD_RANGE * 100}% as far. A shard can make shards of its own, weaker again. Those cannot make more: they hit, burn and chill, but don't explode, splinter or spark.</p><p><b>Bonuses add up.</b> Plain damage bonuses add together. Bonuses with a condition ("while", "above", "after") add together separately. Then the two totals multiply, so having some of each is strongest.</p><p><b>When an arrow stops,</b> it first bursts and leaves fire, then turns back if it can. When it is finished, it circles you or sticks in the ground.</p><p><b>If you have over 110 arrows in the air,</b> new ones fold into the next arrow and make it bigger and stronger.</p><p><b>Every fifth level</b> offers only rare and epic cards, and choosing one gives you another reroll.</p>
   <h3>Arena</h3><p>Archers deal ${Math.round(PVP * 100)}% damage to each other, and recover if nobody hurts them for ${REST.after} seconds. A defeated archer drops a quiver. It heals you, and adds one of their cards to your next choice as a fourth option.</p><h3>Siege</h3><p>Progress is saved after each wave. Wicker Shields stop arrows from the front unless they pierce. Lanterns hurt their own side when they burst.</p>${back}</div>`); }
 function codex() { const un = unlockedKeys(); show('shade', `<div class="panel"><h2>All upgrades</h2>${Object.entries(THEMES).map(([t, T]) => `<h3 style="color:${T.color}">${T.name}</h3><div class="list">${CARDS.filter((c) => c.theme === t).map((c) => `<div class="it ${c.lock && !un.has(c.lock) ? 'off' : ''}">${iconSvg(c.id)}<div><b>${c.name}</b> <span class="dim">${RARITY[c.rar].name.toLowerCase()}${c.max > 1 ? `, up to ${c.max}` : ''}${c.lock && !un.has(c.lock) ? ', locked' : ''}</span><br>${c.text} <span class="dim">${c.more}</span></div></div>`).join('')}</div>`).join('')}${back}</div>`); }
 function feats() { show('shade', `<div class="panel"><h2>Feats</h2><p class="dim">Feats unlock new bows, cards, a map and cloaks. None of them make you stronger outright.</p><div class="list">${FEATS.map((f) => `<div class="it ${save.feats[f.id] ? 'done' : ''}"><div><b>${f.name}</b><br>${f.text}<br><span class="dim">${save.feats[f.id] ? 'Unlocked' : 'Unlocks'} ${f.gives}</span></div></div>`).join('')}</div>${back}</div>`); }
@@ -113,7 +114,7 @@ ov.addEventListener('click', (e) => {
       case 'menu': quiet(false); if (state === 'pause' && w.mode === 'arena') save.runs++; w = null; me = null; store(); return menu();
       case 'resumeplay': return resume(); case 'reroll': return reroll(); case 'help': return sub(help); case 'codex': return sub(codex); case 'feats': return sub(feats); case 'set': wipeArm = false; return sub(settings);
       case 'back': store(); return backTo === 'pause' ? pausePanel() : menu();
-      case 'wipe': if (!wipeArm) { wipeArm = true; b.textContent = 'Tap again to erase everything'; return; } wipe(); return menu();
+      case 'wipe': if (!wipeArm) { wipeArm = true; b.textContent = 'Tap again to erase everything'; return; } wipe(); quiet(false); w = me = null; return menu();
       case 'reload': return location.reload();
     }
     return;
@@ -138,14 +139,17 @@ addEventListener('blur', () => { keys.clear(); mouse.down = false; });
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('pointerdown', (e) => {
   unlockAudio(); if (state !== 'play') return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch {}
-  if (e.pointerType === 'mouse') { setTouch(false); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) mouse.down = true; if (e.button === 2) dashQ = true; return; }
+  if (e.pointerType === 'mouse') { setTouch(false); mouse.x = e.clientX; mouse.y = e.clientY; return; }
   setTouch(true); const s = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }; if (e.clientX < innerWidth / 2) { if (!st.l) st.l = s; } else if (!st.r) st.r = s; drawSticks();
 });
 cv.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; return; }
   for (const s of [st.l, st.r]) if (s && s.id === e.pointerId) { s.x = e.clientX; s.y = e.clientY; const dx = s.x - s.x0, dy = s.y - s.y0, d = Math.hypot(dx, dy); if (d > 62) { s.x0 = s.x - (dx / d) * 62; s.y0 = s.y - (dy / d) * 62; } } drawSticks();
 });
-const up = (e) => { if (e.pointerType === 'mouse') { if (e.button !== 2) mouse.down = false; return; } if (st.l?.id === e.pointerId) st.l = null; if (st.r?.id === e.pointerId) st.r = null; drawSticks(); };
+// Mouse buttons use mouse events: a second button never sends its own pointerdown.
+cv.addEventListener('mousedown', (e) => { if (state !== 'play' || touch) return; if (e.button === 0) mouse.down = true; if (e.button === 2) dashQ = true; });
+addEventListener('mouseup', (e) => { if (e.button === 0) mouse.down = false; });
+const up = (e) => { if (e.pointerType === 'mouse') return; if (st.l?.id === e.pointerId) st.l = null; if (st.r?.id === e.pointerId) st.r = null; drawSticks(); };
 addEventListener('pointerup', up); addEventListener('pointercancel', up);
 $('#bDash').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); dashQ = true; });
 $('#bPause').addEventListener('click', () => { unlockAudio(); pause(); }); $('#bMute').addEventListener('click', () => { unlockAudio(); toggleMute(); $('#bMute').blur(); });
@@ -243,7 +247,7 @@ function idle(dt) {
 addEventListener('resize', () => { resize(); snap = true; }); addEventListener('orientationchange', () => setTimeout(() => { resize(); snap = true; }, 200));
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (state === 'play') pause(); quiet(true); } else { lastT = performance.now(); if (state !== 'pause') quiet(false); } });
 cv.addEventListener('contextlost', (e) => { e.preventDefault(); lost = true; if (state === 'play') pause(); show('shade', '<div class="panel" style="max-width:420px"><h2>The picture was lost</h2><p>Your graphics card dropped the game. Siege progress up to your last wave is saved.</p><button class="go" data-a="reload">Reload</button></div>'); });
-cv.addEventListener('contextrestored', () => { lost = false; resize(); snap = true; lastT = performance.now(); if (state === 'pause') pausePanel(); else if (state === 'menu') menu(); else if (state === 'draft') paintDraft(); else hide(); });
+cv.addEventListener('contextrestored', () => { lost = false; resize(); snap = true; lastT = performance.now(); if (state === 'pause') pausePanel(); else if (state === 'menu') menu(); else if (state === 'draft') paintDraft(); else if (state === 'end') { state = 'dying'; endT = 0; redo = true; } else hide(); });
 
 // Test hook: used by the browser checks, does nothing by itself.
 window.__storm = { get w() { return w; }, get me() { return me; }, get state() { return state; }, get offer() { return offer; }, get save() { return save; }, start, choose, CARDS, giveCard: (id) => { giveCard(w, me, id); refreshBuild(); },

@@ -76,7 +76,7 @@ function makeArcher(w, cfg, i) {
     kills: 0, straw: 0, dealt: 0, taken: 0, healed: 0, by: {}, best: 0, diedTo: null, s: null, ai: null, extraLife: 0,
   };
   recompute(a);
-  a.dashes = a.s.dashes;
+  a.dashes = a.s.dashes; a.bank = 0; a.held = false;
   return a;
 }
 
@@ -171,7 +171,7 @@ export function makeOffer(w, a) {
   }
   // Fall back to anything legal if a milestone ran out of rares.
   if (offer.length < 3) for (const c of CARDS) if (offer.length < 3 && !offer.includes(c.id) && canTake(w, a, c.id)) offer.push(c.id);
-  while (a.spoils.length) { const s = a.spoils.shift(); if (!offer.includes(s) && canTake(w, a, s)) { offer.push(s); offer.spoil = s; break; } }
+  while (a.spoils.length) { const s = a.spoils.shift(); if (offer.includes(s)) { offer.spoil = s; break; } if (canTake(w, a, s)) { offer.push(s); offer.spoil = s; break; } }
   return offer;
 }
 export function takeCard(w, a, id, offer) {
@@ -303,7 +303,7 @@ export function spawnArrow(w, own, o) {
   ar.pierce = o.pierce ?? (s ? s.pierce : 0); ar.bounce = s && !o.plain ? s.bounce : 0; ar.skip = s && !o.plain ? s.skip : 0;
   ar.home = s && !o.plain ? (ar.gen ? s.shardHome : s.home) : 0; ar.canRet = !!(s && s.ret && !o.recalled); ar.ret = !!o.recalled; ar.recalled = !!o.recalled;
   ar.tgt = null; ar.hitAny = false; ar.hits.length = 0; ar.age = 0; ar.passed = false; ar.ghost = !!(own && own.c && own.c.ghost); ar.kind = o.kind || 0; ar.unseen = !!o.unseen;
-  ar.dead = false; ar.owned = own && own.kind === 'archer';
+  ar.dead = false; ar.stopped = !!o.recalled; ar.owned = own && own.kind === 'archer';
   if (o.skipId) ar.hits.push(o.skipId);
   w.arrows.push(ar);
   return ar;
@@ -354,15 +354,18 @@ function volley(w, a, x, y, ang, mul, gen, power, extras) {
 function endArrow(w, ar, why) {
   const a = ar.own;
   if (ar.owned && a.alive) {
+    const c = a.c, x = ar.x, y = ar.y;
+    if (!ar.stopped && why !== 'caught') { // what happens where it first stops
+      ar.stopped = true;
+      if (c.dandelion && !ar.hitAny && ar.gen < a.s.maxGen) shards(w, a, c.dandelion * val('dandelion').n, x, y, Math.atan2(ar.vy, ar.vx), TAU, ar.gen + 1);
+      if (c.scorch) addZone(w, a, x, y);
+    }
     if (ar.canRet && !ar.ret) {
       ar.ret = true; ar.left = 1600; ar.tgt = null; const last = why === 'hit' ? ar.hits[ar.hits.length - 1] : 0; ar.hits.length = 0; if (last) ar.hits.push(last);
       ar.dmg *= val('ret').back + Math.max(0, a.s.ret - 1) * val('ret').dmg;
       ar.pierce = Math.max(ar.pierce, 1 + a.s.pierce);
       return false;
     }
-    const c = a.c, x = ar.x, y = ar.y;
-    if (c.dandelion && !ar.hitAny && why !== 'caught' && ar.gen < a.s.maxGen) shards(w, a, c.dandelion * val('dandelion').n, x, y, Math.atan2(ar.vy, ar.vx), TAU, ar.gen + 1);
-    if (c.scorch && why !== 'caught') addZone(w, a, x, y);
     if (!ar.recalled) {
       if (c.orbit && a.orb.length < c.orbit * val('orbit').n) a.orb.push({ ang: Math.atan2(y - a.y, x - a.x), t: val('orbit').t, dmg: ar.dmg * val('orbit').dmg, gen: ar.gen + 1, r: ar.r, cd: 0 });
       else if (c.recall && why !== 'caught' && a.sticks.length < CAPS.sticks) a.sticks.push({ x, y, t: val('recall').t, ang: Math.atan2(ar.vy, ar.vx), gen: Math.max(1, ar.gen) });
@@ -392,7 +395,7 @@ function stepArrows(w) {
     if (ar.ret) {
       if (!a.alive) { ar.dead = true; continue; }
       const dx = a.x - ar.x, dy = a.y - ar.y, d = Math.hypot(dx, dy) || 1;
-      if (d < a.r + 16) { if (!ar.recalled || a.s.ret) a.draw = Math.min(1, a.draw + (ar.gen ? 0.3 : 1) * val('ret').catch); endArrow(w, ar, 'caught'); ar.dead = true; continue; }
+      if (d < a.r + 16) { if (!ar.recalled || a.s.ret) a.bank = Math.min(0.9, a.bank + (ar.gen ? 0.3 : 1) * val('ret').catch); endArrow(w, ar, 'caught'); ar.dead = true; continue; }
       const sp = ar.sp * 0.95; ar.vx += (dx / d * sp - ar.vx) * 0.16; ar.vy += (dy / d * sp - ar.vy) * 0.16;
     } else if (ar.home > 0) {
       if (((w.tick + ar.id) & 3) === 0) { ar.tgt = null; let bd = 1e9; near(w, ar.x + ar.vx * 0.16, ar.y + ar.vy * 0.16, 170, ar.team, (u, dx, dy) => { if (ar.hits.includes(u.id) || u.dashT > 0) return; const d = dx * dx + dy * dy; if (d < bd) { bd = d; ar.tgt = u; } }); }
@@ -517,10 +520,11 @@ function arrowHit(w, a, u, base, gen, x, y, ang, ar, kind) {
   const done = hurt(w, u, d, a, k, gen, crit);
   if (done <= 0) return;
   if (c.flash) flash(w, a, u);
+  const raw = u.kind === 'archer' ? done / w.pvp : done; // follow-up damage gets the archer-against-archer cut once, not twice
   if (c.leech) heal(a, done * c.leech * val('leech').f);
   if (c.siege && !u.boss) { u.kx += Math.cos(ang) * 200; u.ky += Math.sin(ang) * 200; }
   if (c.warm && k !== 'bolt') { a.warmN = Math.min(val('warm').cap, a.warmN + 1); a.warmT = val('warm').t; }
-  if (s.burn) { u.burn += done * s.burn * s.fire; u.burnBy = a; }
+  if (s.burn) { u.burn += raw * s.burn * s.fire; u.burnBy = a; }
   if (c.chill) addChill(w, a, u, c.chill * val('chill').n);
   const more = gen < s.maxGen; // the last generation only deals its hit
   if (c.thunder && k !== 'bolt' && ++a.thunderN >= val('thunder').every - (c.thunder - 1) * val('thunder').cut) { a.thunderN = 0; bolt(w, a, null, u, s.dmg * val('thunder').f, gen + 1); }
@@ -534,15 +538,15 @@ function arrowHit(w, a, u, base, gen, x, y, ang, ar, kind) {
       const seen = [u.id];
       for (let i = 0; i < s.bolts; i++) { const t = nearest(w, u.x, u.y, val('spark').r, a.team, seen); if (!t) break; seen.push(t.id); bolt(w, a, u, t, base * val('spark').f, gen + 1); }
     }
-    if (c.blast) blast(w, a, x, y, val('blast').r + (c.blast - 1) * val('blast').dr, done * c.blast * val('blast').f, gen + 1);
+    if (c.blast) blast(w, a, x, y, val('blast').r + (c.blast - 1) * val('blast').dr, raw * c.blast * val('blast').f, gen + 1);
   }
 
 }
 function flash(w, a, u) {
   if (!u.alive || u.burn < a.s.dmg * val('flash').at) return;
-  const d = u.burn * (1 + a.c.flash * val('flash').mult); u.burn = 0;
+  const d = u.burn * (1 + a.c.flash * val('flash').mult); u.burn = 0.4;
   if (w.fx) w.ev.push({ t: 'flash', x: u.x, y: u.y, own: a });
-  hurt(w, u, d, a, 'fire', 1);
+  hurt(w, u, d, a, 'fire', 1); u.burn = 0;
 }
 export function addChill(w, a, u, n) {
   if (!u.alive || u.inv > 0) return;
@@ -566,7 +570,8 @@ export function blast(w, a, x, y, r, dmg, gen, kind = 'blast') {
   for (const u of list) { if (!u.alive) continue; hurt(w, u, dmg, a, kind, gen); }
 }
 export function hurt(w, u, d, by, kind, gen = 0, crit = false) {
-  if (!u.alive || u.inv > 0 || d <= 0) return 0;
+  if (!u.alive || d <= 0) return 0;
+  if (u.inv > 0) { if (u.dashT > 0 && by && (kind === 'touch' || kind === 'slam')) closeCall(w, u, 'b' + by.id); return 0; }
   if (u.shell && kind !== 'storm' && kind !== 'fire') {
     u.shell = false; u.shellT = val('shell').cd - (u.c.shell - 1) * val('shell').cut; u.inv = 0.25;
     near(w, u.x, u.y, val('shell').r, u.team, (e) => addChill(w, u, e, 4));
@@ -657,9 +662,10 @@ function stepArcher(w, a) {
     let rate = s.rate + (a.warmN ? a.warmN * c.warm * val('warm').per : 0);
     if (c.stand && a.still > val('stand').wait) rate *= 1 + val('stand').spd;
     if (i.fire) {
-      a.draw += (DT * rate) / s.draw;
+      a.draw += (DT * rate) / s.draw + a.bank; a.bank = 0;
       if (a.draw >= 1) { const over = Math.min(0.5, a.draw - 1); loose(w, a, 1); a.draw = over; }
-    } else if (a.draw > 0.28) { loose(w, a, Math.min(1, a.draw)); a.draw = 0; } else if (a.stepT <= 0) a.draw = 0;
+    } else if (a.held && a.draw > 0.28) { loose(w, a, Math.min(1, a.draw)); a.draw = 0; } else if (a.stepT <= 0) a.draw = 0;
+    a.held = i.fire;
   }
   // things that belong to this archer
   if (c.eye && (a.eyeT -= DT) <= 0) {
@@ -731,7 +737,7 @@ function stepArena(w) {
   }
   w.quivers = w.quivers.filter((q) => q.t > 0);
   const live = w.archers.filter((a) => a.alive);
-  if (live.length <= 1) { w.over = true; w.winner = live[0] || w.archers.reduce((m, a) => ((a.diedAt || 0) > (m.diedAt || 0) ? a : m)); w.winner.place = 1; }
+  if (live.length <= 1) { w.over = true; w.winner = live[0] || w.archers.reduce((m, a) => (a.place < m.place ? a : m)); w.winner.place = 1; }
 }
 
 // ------------------------------------------------------------------ step
