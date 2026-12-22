@@ -158,7 +158,7 @@ function bow(x, y, a, R, pull, col) {
 function drawArcher(w, a, me, x, y) {
   const mine = a === me || a.own === me, k = a.r / 17; if (a.hidden > 0) g.globalAlpha = mine ? 0.45 : 0.07;
   if (a.dashT > 0) { g.globalAlpha *= 0.35; for (const q of [0.5, 1]) put(archerSprite(a.cloak), x - Math.cos(a.dashA) * 26 * q, y - Math.sin(a.dashA) * 26 * q, a.ang, k); g.globalAlpha = a.hidden > 0 ? 0.45 : 1; }
-  if (mine) { g.strokeStyle = 'rgba(255,226,170,.5)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, a.r + 7, 0, TAU); g.stroke(); }
+  if (mine && a.kind !== 'decoy') { g.strokeStyle = 'rgba(255,226,170,.5)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, a.r + 7, 0, TAU); g.stroke(); }
   put(archerSprite(a.cloak), x, y, a.ang, k);
   bow(x, y, a.ang, 16 * k, a.draw || 0, mine ? '#e8c88a' : '#d9756a');
   if (a.kind === 'decoy') { g.globalAlpha = 0.5; put(sprite('dc', 50, (c) => straw(c, 16, 16)), x, y); g.globalAlpha = 1; bar(x, y - a.r - 12, 30, a.hp / a.maxHp, '#c9b98a'); return; }
