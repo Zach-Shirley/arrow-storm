@@ -46,3 +46,5 @@ label.opt{display:flex;justify-content:space-between;align-items:center;gap:14px
 @media(max-width:680px){.panel{padding:16px;border-radius:18px}.cards{grid-template-columns:1fr;gap:9px}.card{min-height:0;padding:12px 14px 12px 62px;gap:3px}.card>svg{position:absolute;left:14px;top:14px;width:36px;height:36px}.card strong{font-size:17px}.card p{font-size:14px}#lead{display:none}#feed{top:66px;font-size:12px;max-width:40vw}#build{display:none}#vit{left:14px;transform:none;width:46vw}#top{width:46vw}#goal{font-size:16px}#goal small{font-size:12px}}
 @media(max-height:500px){#lead,#build{display:none}#feed{top:62px}.card{min-height:0}.cards{grid-template-columns:repeat(var(--n,3),minmax(0,1fr))}.card,.card p{font-size:13px}.card{padding:10px 12px}.card>svg{position:static;width:26px;height:26px}#vit{width:36vw}#bDash{bottom:112px}#ov.show{align-items:start}h1{font-size:34px}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
+.veil #toast,.veil #vit,.veil #build,.veil #bDash,.veil #btns,.veil .stick,.veil #lead,.veil #feed,.veil #top{visibility:hidden}
+@media(pointer:coarse){.card kbd{display:none}}

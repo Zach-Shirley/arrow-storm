@@ -75,8 +75,8 @@ function choose(id) {
 function reroll() { if (state === 'draft' && me.rerolls > 0) { me.rerolls--; const sp = offer.spoil; if (sp) me.spoils.unshift(sp); offer = makeOffer(w, me); offerAt = performance.now(); play('click', 0.5); paintDraft(); } }
 
 // ------------------------------------------------------------------ screens
-function show(cls, html) { ov.className = `show ${cls}`; ov.innerHTML = html; ov.scrollTop = 0; }
-function hide() { ov.className = ''; ov.innerHTML = ''; }
+function show(cls, html) { ov.className = `show ${cls}`; ov.innerHTML = html; ov.scrollTop = 0; hud.className = 'veil'; }
+function hide() { ov.className = ''; ov.innerHTML = ''; hud.className = ''; }
 let backTo = 'menu';
 function menu() {
   state = 'menu'; hud.hidden = true; const un = unlockedKeys(), D = save.mode === 'arena' ? SKILLS : SIEGE_DIFF, b = save.best[`${save.mode}:${save.diff}`], sr = save.siegeRun; if (MAPS[save.map]?.lock && !un.has(MAPS[save.map].lock)) save.map = 'field';
