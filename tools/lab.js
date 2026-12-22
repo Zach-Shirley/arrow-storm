@@ -16,7 +16,7 @@ if (kind === 'cards') {
   const reps = +(repsS || 30), R = {}, base = [];
   for (let k = 0; k < reps; k++) { if (k % pn !== pi - 1) continue; const r = makeRng(9000 + k), b = []; const w = createWorld({ mode: 'siege', seed: 1, archers: [{}] }), a = w.archers[0]; while (b.length < 9) { const c = r.pick(CARDS); if ((c.rar === 'c' || r() < 0.3) && canTake(w, a, c.id)) { giveCard(w, a, c.id); b.push(c.id); } }
     for (const h of ['split', 'burn', 'chill', 'spark', 'crit']) if (r() < 0.35) b.push(h); base.push([k, b, a]); }
-  for (const [k, b] of base) { const B = [fight(b, 500 + k * 3), fight(b, 501 + k * 3)], b0 = { d: (B[0].d + B[1].d) / 2, t: (B[0].t + B[1].t) / 2 };
+  for (const [k, b] of base) { const B = [fight(b, 500 + k * 3), fight(b, 501 + k * 3)], b0 = { d: Math.sqrt(Math.max(1, B[0].d) * Math.max(1, B[1].d)), t: (B[0].t + B[1].t) / 2 };
     for (const c of CARDS) { const have = b.filter((x) => x === c.id).length; if (have + 1 > c.max || (c.not && c.not.some((x) => b.includes(x)))) continue; let bb = [...b]; if (c.needs && !b.some((x) => CARD[x].gives.some((g) => c.needs.includes(g)))) continue; const f = fight([...bb, ...copies(c.id, Math.min(2, c.max - have))], 500 + k * 3); (R[c.id] ||= []).push([Math.log(Math.max(1, f.d) / Math.max(1, b0.d)), f.t - b0.t, b0.t]); } }
   fs.writeFileSync(out, JSON.stringify(R));
 } else if (kind === 'pairs') {

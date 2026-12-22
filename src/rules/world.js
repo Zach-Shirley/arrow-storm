@@ -495,6 +495,7 @@ function situational(a, u, ar) {
   const c = a.c; let k = 0;
   if (c.bellows && u.burn > 0) k += c.bellows * val('bellows').dmg;
   if (c.brittle && u.chill > 0) k += c.brittle * val('brittle').per * u.chill;
+  if (c.freeze && u.frozen > 0) k += val('freeze').dmg;
   if (c.fresh && u.hp > u.maxHp * val('fresh').at) k += c.fresh * val('fresh').dmg;
   if (c.finish && u.hp < u.maxHp * val('finish').at) k += c.finish * val('finish').dmg;
   if (c.rage) k += c.rage * val('rage').f * (1 - a.hp / a.maxHp);
