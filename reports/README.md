@@ -92,6 +92,29 @@ Arena wins by bow, about 270 to 280 archers each. An even share is 4.2%.
 
 With 3 or 4 runs per plan, strong builds were passing wave 100 and seldom died. Straw now toughens faster after wave 15. On the repeat, with 2 to 4 runs each, the best run of each plan ended between waves 29 and 67.
 
+## After the terrain was added
+
+The maps were rebuilt with water, tall growth, open flames and low fences, and a fourth map was added. Then the main numbers were taken again.
+
+| | Before terrain | With terrain |
+|---|---|---|
+| Siege wins, Fierce, medium-level bot | 45% of 223 | 44% of 109 |
+| Siege wins, Fierce, hard-level bot | 64% of 205 | 72% of 92 |
+| Siege wins, weakest bot, Calm / Steady / Fierce | 77 / 27 / 0% (26 each) | 74 / 28 / 2% (43 each) |
+| Easy arena wins, weakest bot | 0 of 24 | 2 of 27 |
+| Arena wins by bow, lowest to highest | 1.5 to 7.1% | 2.5 to 5.5% (about 360 each) |
+
+By map, with a medium-level bot on Steady (13 sieges each) and 5 arena rounds each:
+
+| Map | Siege wins | Time in water, siege / arena | Time in tall growth, siege / arena | Arrows alight, siege / arena |
+|---|---|---|---|---|
+| Harvest Field | 54% | 3 / 2% | 9 / 12% | 4 / 4% |
+| Standing Stones | 77% | 4 / 5% | 4 / 5% | 1 / 2% |
+| Broken Mill | 77% | 7 / 5% | 3 / 2% | 2 / 1% |
+| Lantern Fen | 69% | 8 / 27% | 2 / 6% | 6 / 5% |
+
+With 13 sieges a map, the gap between 54% and 77% is within chance. Bots don't plan around terrain: they wander into it. A person who does should get more from it. The card and pair tables above were measured on the earlier, plainer maps.
+
 ## What this can't tell you
 
 How it feels, whether a new player finds it fair, and whether builds that need good timing are as weak as bots make them look. Sample sizes for builds, pairs, difficulty and endless are small.

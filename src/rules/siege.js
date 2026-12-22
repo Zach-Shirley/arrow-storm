@@ -1,5 +1,6 @@
 // Siege mode: one archer against waves of living practice targets.
-import { DT, TAU, angDiff, spawnArrow, hurt, heal, freeSpot, clamp, mkUnit } from './world.js';
+import { DT, TAU, angDiff, spawnArrow, hurt, heal, freeSpot, clamp, mkUnit, unseen } from './world.js';
+import { groundAt, WATER, TERRAIN } from './maps.js';
 
 export const SIEGE_DIFF = {
   easy: { name: 'Calm', hp: 0.72, dmg: 0.6, text: 'Enemies have 28% less health and deal 40% less damage.' },
@@ -111,7 +112,7 @@ function target(w, u) {
   for (const t of w.units) if (t.kind === 'decoy' && t.alive) { const d = (t.x - u.x) ** 2 + (t.y - u.y) ** 2; if (d < bd && d < 620 * 620) { bd = d; best = t; } }
   if (best) return best;
   const p = w.archers[0]; if (!p.alive) return null;
-  if (p.hidden > 0) return u.seen || p; u.seen = { x: p.x, y: p.y, r: p.r, vx: 0, vy: 0, ghost: true }; return p;
+  if (p.hidden > 0 || (!u.boss && u.seen && unseen(p, u.x, u.y))) return u.seen || p; u.seen = { x: p.x, y: p.y, r: p.r, vx: 0, vy: 0, ghost: true }; return p;
 }
 const shoot = (w, u, ang, dmg, sp = 300, size = 7, range = 900) => spawnArrow(w, u, { x: u.x + Math.cos(ang) * u.r, y: u.y + Math.sin(ang) * u.r, ang, dmg: dmg * anger(w), speed: sp, range, size, team: 0, plain: true, kind: 1 });
 export function stepMobs(w) {
@@ -120,8 +121,8 @@ export function stepMobs(w) {
     const u = units[q]; if (u.kind !== 'mob' || !u.alive) continue;
     u.px = u.x; u.py = u.y; u.hitT -= DT; u.haste -= DT; if (u.frozen > 0) continue;
     const t = target(w, u); if (!t) continue;
-    const slow = (1 - u.chill * 0.07 * (u.boss ? 0.5 : 1)) * (u.haste > 0 ? 1.4 : 1), dx = t.x - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy) || 1, to = Math.atan2(dy, dx);
-    u.stT -= DT * slow; let v = u.spd * slow, go = to;
+    const slow = (1 - u.chill * 0.07 * (u.boss ? 0.5 : 1)) * (u.haste > 0 ? 1.4 : 1), dx = t.x - u.x, dy = t.y - u.y, d = Math.hypot(dx, dy) || 1, to = Math.atan2(dy, dx), wade = !u.flies && !u.boss && groundAt(w.map, u.x, u.y) & WATER ? 1 - TERRAIN.slow : 1;
+    u.stT -= DT * slow; let v = u.spd * slow * wade, go = to;
     if (u.boss) { boss(w, u, t, d, to, slow); }
     else {
       if (u.mob === 'crow') { go = to + Math.sin(w.t * 2.6 + u.seed * 3) * 0.9; }
@@ -130,7 +131,7 @@ export function stepMobs(w) {
         else { if (d < 300) go = to + Math.PI; else if (d < 420) go = to + (u.seed > 5 ? 1.5 : -1.5); if (u.stT <= 0 && d < 560) { u.st8 = 1; u.stT = 0.55; u.ang = to; } }
       } else if (u.mob === 'roller') {
         if (u.st8 === 1) { v = 0; if (u.stT <= 0) { u.st8 = 2; u.stT = 0.95; } }
-        else if (u.st8 === 2) { v = 440 * slow; go = u.ang; if (u.stT <= 0) { u.st8 = 3; u.stT = 0.8; } }
+        else if (u.st8 === 2) { v = 440 * slow * wade; go = u.ang; if (u.stT <= 0) { u.st8 = 3; u.stT = 0.8; } }
         else if (u.st8 === 3) { v = 0; if (u.stT <= 0) { u.st8 = 0; u.stT = 0.8 + w.rng(); } }
         else if (u.stT <= 0 && d < 430) { u.st8 = 1; u.stT = 0.6; u.ang = to; w.tele.push({ x: u.x, y: u.y, ang: to, len: 420, w: u.r, t: 0.6, t0: 0.6 }); }
       } else if (u.mob === 'lantern') {

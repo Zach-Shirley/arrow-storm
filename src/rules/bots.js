@@ -1,6 +1,6 @@
 // Bot archers. Difficulty changes only how well they see, aim, dodge and draft.
 // They have the same health, damage, speed and cards as the player.
-import { DT, TAU, clamp, angDiff, blocked } from './world.js';
+import { DT, TAU, clamp, angDiff, blocked, unseen } from './world.js';
 import { CARD, CARDS, synergies, THEMES } from './cards.js';
 
 export const SKILLS = {
@@ -64,7 +64,7 @@ function decide(w, a, k, b) {
   let foe = null, fs = -1e9, prey = null, ps = -1e9, crowd = 0, cx = 0, cy = 0;
   for (const u of w.units) {
     if (!u.alive || u.team === a.team || u.hidden > 0) continue;
-    const dx = u.x - a.x, dy = u.y - a.y, d = Math.hypot(dx, dy); if (d > k.see) continue;
+    const dx = u.x - a.x, dy = u.y - a.y, d = Math.hypot(dx, dy); if (d > k.see || (u.kind === 'archer' && unseen(u, a.x, a.y))) continue;
     const isDummy = u.kind === 'dummy';
     let s = -d / 100 + (u === b.tgt ? 1.2 : 0) + (isDummy ? 0 : (1 - u.hp / u.maxHp) * 2.5);
     if (d < 520 && !a.c.ghost && (u.kind !== 'mob' || !u.flies) && blocked(w, a.x, a.y, u.x, u.y)) s -= 5;
@@ -98,7 +98,7 @@ function decide(w, a, k, b) {
   let L = Math.hypot(mx, my);
   if (L > 0.15) {
     let an = Math.atan2(my, mx);
-    for (const o of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9]) if (!blocked(w, a.x, a.y, a.x + Math.cos(an + o * b.dir) * 75, a.y + Math.sin(an + o * b.dir) * 75, a.r)) { an += o * b.dir; break; }
+    for (const o of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9]) if (!blocked(w, a.x, a.y, a.x + Math.cos(an + o * b.dir) * 75, a.y + Math.sin(an + o * b.dir) * 75, a.r, true)) { an += o * b.dir; break; }
     i.mx = Math.cos(an); i.my = Math.sin(an);
     if (k.idle && w.rng() < k.idle * 0.5) i.mx = i.my = 0;
   } else i.mx = i.my = 0;

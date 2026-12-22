@@ -13,6 +13,19 @@ A top-down archery game for the browser about stacking upgrades. Every level off
 
 Three difficulty levels. In the arena they change only how well bots see, aim, dodge and draft. Bots always have the same health and damage as you. In the siege they change enemy health and damage, and the menu says by how much.
 
+## Maps and terrain
+
+Four maps, each with its own landmarks: Harvest Field, Standing Stones, Broken Mill and Lantern Fen.
+
+- **Shallow water** slows walkers, puts fires out faster and makes lightning hit harder.
+- **Tall growth** hides you from anyone at a distance until you shoot. It hides your rivals too.
+- **Open flames** light any archer's arrow that passes through.
+- **Fences, crates and logs** stop feet but not arrows, and a dodge clears them.
+
+## Named combos
+
+Hold the right three cards and the build gets a name, a look of its own and a page in the combo book. There are 17. Names add no damage. Rivals earn them too, and the name shows above their head.
+
 ## Controls
 
 | | Desktop | Phone |

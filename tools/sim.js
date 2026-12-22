@@ -7,7 +7,7 @@ import { LAST_WAVE } from '../src/rules/siege.js';
 const A = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean).map((x) => { const [k, ...v] = x.trim().split(' '); return [k, v.join(' ')]; }));
 if ('low' in A) try { os.setPriority(10); } catch {} // below normal: polite, but crawls on a busy PC
 const mode = A.mode || 'siege', n = +(A.n || 50), seed0 = +(A.seed || 1), styles = (A.styles || 'random').split(','), skill = A.skill || 'hard', diff = A.diff || 'medium', maxSec = +(A.sec || 55);
-const maps = (A.maps || 'field,stones,mill').split(',');
+const maps = (A.maps || 'field,stones,mill,fen').split(',');
 const R = { mode, skill, diff, runs: 0, rounds: 0, cards: {}, pairs: {}, styles: {}, best: [], bows: {}, time: 0, perf: { drops: 0, merged: 0, maxArrows: 0 }, stuck: 0, waves: {} };
 for (const c of CARDS) R.cards[c.id] = { offered: 0, picked: 0, take: [0, 0, 0], skip: [0, 0, 0], by: {} };
 const add = (arr, s, win) => { arr[0]++; arr[1] += s; arr[2] += win; };

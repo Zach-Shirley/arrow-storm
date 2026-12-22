@@ -2,7 +2,7 @@
 // simulator all run exactly this file.
 import { makeRng } from './rng.js';
 import { CARD, CARDS, RARITY, SHARD_BASE, SHARD_RANGE, val } from './cards.js';
-import { buildMap } from './maps.js';
+import { buildMap, groundAt, WATER, GRASS, TERRAIN } from './maps.js';
 import { thinkBot, draftPick } from './bots.js';
 import { stepMobs, startSiege, stepSiege, mobDied, SIEGE_DIFF } from './siege.js';
 
@@ -73,7 +73,7 @@ function makeArcher(w, cfg, i) {
     burn: 0, burnBy: null, chill: 0, chillT: 0, frozen: 0, frzImm: 0, st: 0, flash: 0, lastBy: null, flies: false, boss: false, big: false, mob: '', shieldAng: undefined, hurtT: 9, dashA: 0,
     shots: 0, warmN: 0, warmT: 0, stepT: 0, closeT: 0, hidden: 0, thunderN: 0, eyeT: 1, shellT: 0, shell: false, brambleT: 0, trapT: 0, standT: 3, breath: false,
     orb: [], orbA: 0, sticks: [], live: 0, owed: 0, boltsNow: 0, dashHits: [],
-    kills: 0, straw: 0, dealt: 0, taken: 0, healed: 0, by: {}, best: 0, diedTo: null, s: null, ai: null, extraLife: 0,
+    ground: 0, quiet: 9, kills: 0, straw: 0, dealt: 0, taken: 0, healed: 0, by: {}, best: 0, diedTo: null, s: null, ai: null, extraLife: 0,
   };
   recompute(a);
   a.dashes = a.s.dashes; a.bank = 0; a.held = false;
@@ -246,6 +246,7 @@ export function pushOut(w, u, flies) {
   if (!flies) {
     const cell = w.ogrid[cy(w, u.y) * w.gw + cx(w, u.x)];
     for (const o of cell) {
+      if (o.low && u.dashT > 0) continue; // a dodge clears low things
       if (o.r) {
         const dx = u.x - o.x, dy = u.y - o.y, d = Math.hypot(dx, dy) || 0.01, rr = r + o.r;
         if (d < rr) { u.x = o.x + (dx / d) * rr; u.y = o.y + (dy / d) * rr; hit = true; }
@@ -263,10 +264,15 @@ export function pushOut(w, u, flies) {
   if (u.y < r) { u.y = r; hit = true; } else if (u.y > m.H - r) { u.y = m.H - r; hit = true; }
   return hit;
 }
+// Tall growth hides an archer from anyone further off, until they shoot.
+export const unseen = (u, x, y) => (u.ground & GRASS) > 0 && u.quiet > TERRAIN.quiet && (u.x - x) ** 2 + (u.y - y) ** 2 > TERRAIN.see * TERRAIN.see;
 export function freeSpot(w, u) { for (let i = 0; i < 6; i++) if (!pushOut(w, u)) break; }
-export function blocked(w, x0, y0, x1, y1, pad = 4) {
+// Is the straight line blocked? For arrows by default; pass walk for feet, which low things also stop.
+export function blocked(w, x0, y0, x1, y1, pad = 4, walk = false) {
   const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy || 1;
+  const ax = Math.min(x0, x1) - pad, bx = Math.max(x0, x1) + pad, ay = Math.min(y0, y1) - pad, by = Math.max(y0, y1) + pad;
   for (const o of w.map.obs) {
+    if (o.low && !walk) continue; const ex0 = o.r || o.hw, ey0 = o.r || o.hh; if (o.x + ex0 < ax || o.x - ex0 > bx || o.y + ey0 < ay || o.y - ey0 > by) continue;
     if (o.r) {
       const t = clamp(((o.x - x0) * dx + (o.y - y0) * dy) / L2, 0, 1), ex = x0 + dx * t - o.x, ey = y0 + dy * t - o.y, r = o.r + pad;
       if (ex * ex + ey * ey < r * r) return true;
@@ -303,7 +309,7 @@ export function spawnArrow(w, own, o) {
   ar.pierce = o.pierce ?? (s ? s.pierce : 0); ar.bounce = s && !o.plain ? s.bounce : 0; ar.skip = s && !o.plain ? s.skip : 0;
   ar.home = s && !o.plain ? (ar.gen ? s.shardHome : s.home) : 0; ar.canRet = !!(s && s.ret && !o.recalled); ar.ret = !!o.recalled; ar.recalled = !!o.recalled;
   ar.tgt = null; ar.hitAny = false; ar.hits.length = 0; ar.age = 0; ar.passed = false; ar.ghost = !!(own && own.c && own.c.ghost); ar.kind = o.kind || 0; ar.unseen = !!o.unseen;
-  ar.dead = false; ar.stopped = !!o.recalled; ar.owned = own && own.kind === 'archer';
+  ar.lit = false; ar.dead = false; ar.stopped = !!o.recalled; ar.owned = own && own.kind === 'archer';
   if (o.skipId) ar.hits.push(o.skipId);
   w.arrows.push(ar);
   return ar;
@@ -324,7 +330,7 @@ function loose(w, a, power) {
   let mul = f * s.bowMul;
   if (a.stepT > 0 && c.step) { mul *= 1 + c.step * val('step').dmg; a.stepT = 0; }
   if (c.price) { const cost = c.price * val('price').hp; if (a.hp > 10) a.hp = Math.max(10, a.hp - cost); }
-  a.shots++;
+  a.shots++; a.quiet = 0;
   volley(w, a, a.x, a.y, a.ang, mul, 0, power, true);
   if (c.echo) for (let i = 1; i <= c.echo; i++) w.echoes.push({ a, at: w.t + i * val('echo').gap, mul: mul * val('echo').dmg, power });
   if (c.circle && a.shots % val('circle').every === 0) shards(w, a, c.circle * val('circle').n, a.x, a.y, a.ang + 0.2, TAU, 1);
@@ -411,6 +417,7 @@ function stepArrows(w) {
       const p = val('undertow').pull * a.c.undertow * DT * 2;
       near(w, ar.x, ar.y, val('undertow').r, ar.team, (u, dx, dy) => { if (u.boss) return; const d = Math.hypot(dx, dy) || 1; u.kx = clamp(u.kx - (dx / d) * p * 6, -220, 220); u.ky = clamp(u.ky - (dy / d) * p * 6, -220, 220); });
     }
+    if (ar.owned && !ar.lit) for (const f of w.map.fires) { const dx = ar.x - f.x, dy = ar.y - f.y; if (dx * dx + dy * dy < f.r * f.r) { ar.lit = true; if (w.fx) w.ev.push({ t: 'lit', x: ar.x, y: ar.y, own: a }); break; } }
     // units first, so a target against a wall still gets hit
     if (hitUnits(w, ar)) continue;
     if (!ar.recalled && !(ar.ret && ar.canRet)) { if (hitWalls(w, ar)) continue; }
@@ -430,6 +437,7 @@ function hitWalls(w, ar) {
   let outer = nx || ny;
   if (!outer) {
     for (const o of w.ogrid[cy(w, ar.y) * w.gw + cx(w, ar.x)]) {
+      if (o.low) continue;
       if (o.r) { const dx = ar.x - o.x, dy = ar.y - o.y, d2 = dx * dx + dy * dy; if (d2 < o.r * o.r) { if (ar.ghost) { ar.passed = true; break; } const d = Math.sqrt(d2) || 1; nx = dx / d; ny = dy / d; ar.x = o.x + nx * (o.r + 1); ar.y = o.y + ny * (o.r + 1); break; } }
       else { const dx = ar.x - o.x, dy = ar.y - o.y, ox = o.hw - Math.abs(dx), oy = o.hh - Math.abs(dy); if (ox > 0 && oy > 0) { if (ar.ghost) { ar.passed = true; break; }
         // use the side it came from
@@ -525,7 +533,7 @@ function arrowHit(w, a, u, base, gen, x, y, ang, ar, kind) {
   if (c.leech) heal(a, done * c.leech * val('leech').f);
   if (c.siege && !u.boss) { u.kx += Math.cos(ang) * 200; u.ky += Math.sin(ang) * 200; }
   if (c.warm && k !== 'bolt') { a.warmN = Math.min(val('warm').cap, a.warmN + 1); a.warmT = val('warm').t; }
-  if (s.burn) { u.burn += raw * s.burn * s.fire; u.burnBy = a; }
+  const fire = s.burn + (ar && ar.lit ? TERRAIN.lit : 0); if (fire) { u.burn += raw * fire * s.fire; u.burnBy = a; }
   if (c.chill) addChill(w, a, u, c.chill * val('chill').n);
   const more = gen < s.maxGen; // the last generation only deals its hit
   if (c.thunder && k !== 'bolt' && ++a.thunderN >= val('thunder').every - (c.thunder - 1) * val('thunder').cut) { a.thunderN = 0; bolt(w, a, null, u, s.dmg * val('thunder').f, gen + 1); }
@@ -559,7 +567,7 @@ export function addChill(w, a, u, n) {
 export function bolt(w, a, from, u, dmg, gen) {
   if (a.boltsNow >= CAPS.bolts) { w.perf.drops++; return; } // per step, per archer
   a.boltsNow++;
-  const d = dmg * a.s.boltMul;
+  const d = dmg * a.s.boltMul * (!u.flies && groundAt(w.map, u.x, u.y) & WATER ? 1 + TERRAIN.bolt : 1);
   if (w.fx) w.ev.push({ t: 'bolt', x0: from ? from.x : u.x + 30, y0: from ? from.y : u.y - 260, x1: u.x, y1: u.y, own: a });
   if (a.c.overload && gen <= a.s.maxGen) arrowHit(w, a, u, d, gen, u.x, u.y, from ? Math.atan2(u.y - from.y, u.x - from.x) : w.rng() * TAU, null, 'bolt');
   else hurt(w, u, d, a, 'bolt', gen);
@@ -643,7 +651,7 @@ function stepArcher(w, a) {
   if (c.herb) heal(a, c.herb * val('herb').r * DT);
   if (w.mode === 'arena' && a.hurtT > REST.after) heal(a, a.maxHp * REST.rate * DT);
   if (c.shell && !a.shell && (a.shellT -= DT) <= 0) { a.shell = true; if (w.fx) w.ev.push({ t: 'shellup', a }); }
-  const ice = a.frozen > 0;
+  const ice = a.frozen > 0; a.ground = groundAt(w.map, a.x, a.y); a.quiet += DT;
   a.ang = i.ang;
   // movement
   let mx = i.mx, my = i.my; const L = Math.hypot(mx, my); if (L > 1) { mx /= L; my /= L; }
@@ -654,7 +662,7 @@ function stepArcher(w, a) {
     if (c.blade) near(w, a.x, a.y, a.r + 6, a.team, (u) => { if (!a.dashHits.includes(u.id)) w.q.push(u); });
     if (w.q.length) for (const u of w.q.splice(0)) { a.dashHits.push(u.id); hurt(w, u, s.dmg * val('blade').f * c.blade, a, 'blade', 1); a.dashCd -= s.dashCd * 0.5; }
   } else if (!ice) {
-    const v = s.move * (1 - a.chill * val('chill').slow) * (a.draw > 0 ? 0.92 : 1);
+    const v = s.move * (1 - a.chill * val('chill').slow) * (a.draw > 0 ? 0.92 : 1) * (a.ground & WATER ? 1 - TERRAIN.slow : 1);
     a.vx += (mx * v - a.vx) * 0.3; a.vy += (my * v - a.vy) * 0.3; a.x += a.vx * DT; a.y += a.vy * DT;
     if (L > 0.1) a.still = 0; else a.still += DT;
   } else { a.vx = a.vy = 0; }
@@ -699,7 +707,7 @@ function stepCommon(w, u) {
   if (u.chillT > 0 && (u.chillT -= DT) <= 0) u.chill = 0;
   if (u.kx || u.ky) { u.x += u.kx * DT; u.y += u.ky * DT; u.kx *= 0.86; u.ky *= 0.86; if (Math.abs(u.kx) + Math.abs(u.ky) < 2) u.kx = u.ky = 0; }
   if (u.burn > 0 && ((w.tick + u.id) & 7) === 0) { // burn loses a steady share, so any size of burn is mostly gone after 3 seconds
-    const d = Math.min(u.burn, Math.max(u.burn * 0.9, 4) * 8 * DT); u.burn -= d; if (u.burn < 0.3) u.burn = 0; hurt(w, u, d, u.burnBy, 'fire', 1);
+    const d = Math.min(u.burn, Math.max(u.burn * 0.9, 4) * 8 * DT); u.burn -= d * (!u.flies && groundAt(w.map, u.x, u.y) & WATER ? TERRAIN.quench : 1); if (u.burn < 0.3) u.burn = 0; hurt(w, u, d, u.burnBy, 'fire', 1);
   }
 }
 
@@ -708,7 +716,7 @@ function spawnDummy(w) {
   const st = w.storm, R = Math.min(w.map.W * 0.47, st ? st.r * 0.92 : 1e9);
   for (let k = 0; k < 12; k++) {
     const an = w.rng() * TAU, d = Math.sqrt(w.rng()) * R, x = clamp(w.map.W / 2 + Math.cos(an) * d, 40, w.map.W - 40), y = clamp(w.map.H / 2 + Math.sin(an) * d, 40, w.map.H - 40);
-    if (w.archers.some((a) => a.alive && Math.hypot(a.x - x, a.y - y) < 260)) continue;
+    if (w.archers.some((a) => a.alive && Math.hypot(a.x - x, a.y - y) < 260) || groundAt(w.map, x, y)) continue;
     const big = w.rng() < 0.12 + Math.min(0.3, w.t / 600), hp = (big ? 90 : 26) * (1 + w.t / 110);
     const u = mkUnit(w, { kind: 'dummy', big, x, y, r: big ? 27 : 18, hp, maxHp: hp, xp: big ? 48 : 17, ang: w.rng() * TAU });
     freeSpot(w, u); w.units.push(u); return;

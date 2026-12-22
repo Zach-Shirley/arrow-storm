@@ -48,3 +48,12 @@ label.opt{display:flex;justify-content:space-between;align-items:center;gap:14px
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 .veil #toast,.veil #vit,.veil #build,.veil #bDash,.veil #btns,.veil .stick,.veil #lead,.veil #feed,.veil #top{visibility:hidden}
 @media(pointer:coarse){.card kbd{display:none}}
+
+#toast em{font-style:normal;font-size:1.5em;letter-spacing:-.01em;display:block;line-height:1.15}
+#streak{--k:1;position:absolute;left:clamp(20px,16vw,250px);top:34%;font-weight:800;font-size:calc(38px*var(--k));line-height:1;text-shadow:0 3px 14px #000,0 0 2px #000;opacity:0;transform:rotate(-6deg) scale(.7);transition:opacity .2s,transform .12s,font-size .12s}#streak.show{opacity:1;transform:rotate(-6deg)}#streak small{display:block;font-size:14px;font-weight:700;color:#f5e6da}
+#hid{position:absolute;left:50%;top:calc(50% + 54px);transform:translateX(-50%);font-weight:700;font-size:13px;color:#e8f0c0;text-shadow:0 1px 5px #000,0 0 2px #000;opacity:0;transition:opacity .2s}#hid.show{opacity:.95}
+.veil #streak,.veil #hid{visibility:hidden}
+.card .done{font-weight:700;font-size:13.5px;color:#1c0d10;background:var(--gold);border-radius:8px;padding:3px 9px;align-self:flex-start;margin-top:auto}.card .done+.works{margin-top:4px}
+.combo{border-left:5px solid var(--t);background:#1b0d11;border-radius:10px;padding:9px 12px;margin:0 0 8px;font-size:14px}.combo b{color:var(--t);font-size:17px;margin-right:6px}
+.list.wide{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}.list ul{margin:6px 0 0;padding-left:17px}.list.wide .done{border-color:var(--t)}
+@media(prefers-reduced-motion:reduce){#streak{transition:none}}

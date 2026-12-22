@@ -1,8 +1,8 @@
 const KEY = 'arrow-storm:v1';
-const FRESH = () => ({ v: 1, feats: {}, bow: 'long', cloak: 0, mode: 'arena', diff: 'easy', map: 'field', best: {}, runs: 0, seen: {}, siegeRun: null, set: { mute: false, vol: 0.7, shake: true, nums: true, auto: null } });
+const FRESH = () => ({ v: 1, feats: {}, bow: 'long', cloak: 0, mode: 'arena', diff: 'easy', map: 'field', best: {}, runs: 0, seen: {}, combos: {}, siegeRun: null, set: { mute: false, vol: 0.7, shake: true, nums: true, auto: null } });
 export let save = FRESH();
 export function load() {
-  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && typeof d === 'object') { const f = FRESH(); save = { ...f, ...d, set: { ...f.set, ...(d.set || {}) } }; for (const k of ['feats', 'best', 'seen']) if (!save[k] || typeof save[k] !== 'object') save[k] = {}; } } catch { save = FRESH(); }
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && typeof d === 'object') { const f = FRESH(); save = { ...f, ...d, set: { ...f.set, ...(d.set || {}) } }; for (const k of ['feats', 'best', 'seen', 'combos']) if (!save[k] || typeof save[k] !== 'object') save[k] = {}; } } catch { save = FRESH(); }
   return save;
 }
 export function store() { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch {} }
