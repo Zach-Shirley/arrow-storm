@@ -25,7 +25,7 @@ export const BOSSES = {
   king: { name: 'The Wicker King', hp: 6200, r: 72, spd: 62, dmg: 26, xp: 500 },
 };
 const bossFor = (n) => (n % 5 ? null : ['king', 'bullseye', 'crowmother'][(n / 5) % 3]);
-export const waveScale = (n) => 1 + (n - 1) * 0.13 + Math.max(0, n - 4) ** 1.75 * 0.035 + Math.max(0, n - LAST_WAVE) ** 2 * 0.09;
+export const waveScale = (n) => (1 + (n - 1) * 0.13 + Math.max(0, n - 4) ** 1.75 * 0.035 + Math.max(0, n - LAST_WAVE) ** 2 * 0.09) * 1.12 ** Math.max(0, n - LAST_WAVE); // past wave 15 straw toughens faster than any build grows, so endless runs end
 
 export function startSiege(w) {
   w.wave = 0; w.gap = 1.6; w.queue = []; w.spawnT = 0; w.tele = []; w.won = false; w.endless = false; w.boss = null; w.waveT = 0; w.waveLog = [];

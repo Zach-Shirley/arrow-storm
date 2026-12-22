@@ -12,10 +12,10 @@ export const CAPS = { arrows: 110, zones: 10, sticks: 24, traps: 12, bolts: 40, 
 
 export const BOWS = {
   long: { name: 'Longbow', text: 'Balanced. 20 damage, draws in 0.6 seconds.', dmg: 20, draw: 0.6, speed: 780, range: 640 },
-  short: { name: 'Shortbow', text: 'Fast and light. 13 damage, draws in 0.37 seconds, shorter range, and you run 8% faster.', dmg: 13, draw: 0.37, speed: 740, range: 560, mv: 1.08, lock: 'short' },
+  short: { name: 'Shortbow', text: 'Fast and light. 14 damage, draws in 0.37 seconds, shorter range, and you run 8% faster.', dmg: 14, draw: 0.37, speed: 740, range: 560, mv: 1.08, lock: 'short' },
   cross: { name: 'Crossbow', text: 'Slow and heavy. 33 damage, draws in 1.15 seconds, and bolts pass through 1 enemy.', dmg: 33, draw: 1.15, speed: 980, range: 680, pierce: 1, lock: 'cross' },
   twin: { name: 'Twin Bow', text: 'Fires 2 arrows of 13 damage side by side. Draws in 0.66 seconds.', dmg: 13, draw: 0.66, speed: 740, range: 600, arrows: 1, lock: 'twin' },
-  curve: { name: 'Curved Bow', text: 'Arrows return to you, as if you held one Boomerang Fletching. 21 damage, draws in 0.6 seconds, shorter range.', dmg: 21, draw: 0.6, speed: 740, range: 540, ret: 1, lock: 'curve' },
+  curve: { name: 'Curved Bow', text: 'Arrows return to you, as if you held one Boomerang Fletching. 19 damage, draws in 0.6 seconds, shorter range.', dmg: 19, draw: 0.6, speed: 740, range: 540, ret: 1, lock: 'curve' },
 };
 
 // Archers take less damage from each other than straw does, so fights last long enough to dodge in.
