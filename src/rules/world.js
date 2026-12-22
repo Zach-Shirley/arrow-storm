@@ -19,7 +19,7 @@ export const BOWS = {
 };
 
 // Archers take less damage from each other than straw does, so fights last long enough to dodge in.
-export const PVP = 0.42;
+export const PVP = 0.38;
 export const REST = { after: 5, rate: 0.03 }; // arena only: recover when left alone
 const need = (lvl) => 20 + lvl * 10;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -92,7 +92,6 @@ export function recompute(a) {
   s.pierce = (b.pierce || 0) + n('pierce') * val('pierce').n + n('siege') * val('siege').pierce;
   if (n('single')) { add += val('single').dmg + (fwd - 1) * val('single').per; fwd = 1; s.pierce += val('single').pierce; }
   if (n('flame')) mul *= 1 - val('flame').dmg;
-  if (n('overload')) mul *= 1 - val('overload').dmg;
   s.fwd = fwd;
   s.dmg = b.dmg * (1 + add) * mul;
   s.bowMul = n('family') ? 1 - val('family').dmg : 1;
@@ -108,7 +107,8 @@ export function recompute(a) {
   s.home = n('homing') * val('homing').turn;
   s.shardHome = s.home + n('swarm') * val('swarm').turn;
   s.ret = n('ret') + (b.ret || 0);
-  s.shard = SHARD_BASE + n('sharp') * val('sharp').add;
+  s.shard = SHARD_BASE + n('sharp') * val('sharp').add + n('family') * val('family').add;
+  s.spark = n('spark') * val('spark').ch + n('overload') * val('overload').ch;
   s.shardRange = SHARD_RANGE * (1 + n('swarm') * val('swarm').range);
   s.maxGen = 2 + n('family');
   s.crit = n('crit') * val('crit').ch + n('critd') * val('critd').ch + n('fork') * val('fork').ch;
@@ -356,7 +356,7 @@ function endArrow(w, ar, why) {
   if (ar.owned && a.alive) {
     if (ar.canRet && !ar.ret) {
       ar.ret = true; ar.left = 1600; ar.tgt = null; const last = why === 'hit' ? ar.hits[ar.hits.length - 1] : 0; ar.hits.length = 0; if (last) ar.hits.push(last);
-      if (a.c.ret > 1) ar.dmg *= 1 + (a.c.ret - 1) * val('ret').dmg;
+      ar.dmg *= val('ret').back + Math.max(0, a.s.ret - 1) * val('ret').dmg;
       ar.pierce = Math.max(ar.pierce, 1 + a.s.pierce);
       return false;
     }
@@ -405,8 +405,8 @@ function stepArrows(w) {
     ar.x += ar.vx * DT; ar.y += ar.vy * DT;
     ar.left -= ar.sp * DT;
     if (ar.owned && a.c.undertow && ((w.tick + ar.id) & 1)) {
-      const p = val('undertow').pull * a.c.undertow * DT * 2, sp = Math.hypot(ar.vx, ar.vy) || 1;
-      near(w, ar.x, ar.y, val('undertow').r, ar.team, (u) => { if (u.boss) return; u.kx = clamp(u.kx + (ar.vx / sp) * p * 6, -260, 260); u.ky = clamp(u.ky + (ar.vy / sp) * p * 6, -260, 260); });
+      const p = val('undertow').pull * a.c.undertow * DT * 2;
+      near(w, ar.x, ar.y, val('undertow').r, ar.team, (u, dx, dy) => { if (u.boss) return; const d = Math.hypot(dx, dy) || 1; u.kx = clamp(u.kx - (dx / d) * p * 6, -220, 220); u.ky = clamp(u.ky - (dy / d) * p * 6, -220, 220); });
     }
     // units first, so a target against a wall still gets hit
     if (hitUnits(w, ar)) continue;
@@ -515,6 +515,7 @@ function arrowHit(w, a, u, base, gen, x, y, ang, ar, kind) {
   const k = kind || (ar && ar.gen ? 'shard' : 'arrow'), burning = u.burn;
   const done = hurt(w, u, d, a, k, gen, crit);
   if (done <= 0) return;
+  if (c.flash) flash(w, a, u);
   if (c.leech) heal(a, done * c.leech * val('leech').f);
   if (c.siege && !u.boss) { u.kx += Math.cos(ang) * 200; u.ky += Math.sin(ang) * 200; }
   if (c.warm && k !== 'bolt') { a.warmN = Math.min(val('warm').cap, a.warmN + 1); a.warmT = val('warm').t; }
@@ -528,13 +529,13 @@ function arrowHit(w, a, u, base, gen, x, y, ang, ar, kind) {
       const seen = [u.id];
       for (let i = 0; i < c.fork * val('fork').n; i++) { const t = nearest(w, x, y, 340, a.team, seen); if (t) seen.push(t.id); shards(w, a, 1, x, y, t ? Math.atan2(t.y - y, t.x - x) : ang + (w.rng() - 0.5) * 2, 0, gen + 1, { skipId: u.id }); }
     }
-    if (c.spark && w.rng() < c.spark * val('spark').ch) {
+    if (s.spark && w.rng() < s.spark) {
       const seen = [u.id];
       for (let i = 0; i < s.bolts; i++) { const t = nearest(w, u.x, u.y, val('spark').r, a.team, seen); if (!t) break; seen.push(t.id); bolt(w, a, u, t, base * val('spark').f, gen + 1); }
     }
     if (c.blast) blast(w, a, x, y, val('blast').r + (c.blast - 1) * val('blast').dr, done * c.blast * val('blast').f, gen + 1);
   }
-  if (c.flash && crit) flash(w, a, u);
+
 }
 function flash(w, a, u) {
   if (!u.alive || u.burn < a.s.dmg * val('flash').at) return;
@@ -561,7 +562,7 @@ export function blast(w, a, x, y, r, dmg, gen, kind = 'blast') {
   if (w.fx) w.ev.push({ t: 'blast', x, y, r, own: a });
   near(w, x, y, r, a.team, (u) => { w.q.push(u); });
   const list = w.q.splice(0);
-  for (const u of list) { if (!u.alive) continue; hurt(w, u, dmg, a, kind, gen); if (a.c && a.c.flash) flash(w, a, u); }
+  for (const u of list) { if (!u.alive) continue; hurt(w, u, dmg, a, kind, gen); }
 }
 export function hurt(w, u, d, by, kind, gen = 0, crit = false) {
   if (!u.alive || u.inv > 0 || d <= 0) return 0;
@@ -700,7 +701,7 @@ function spawnDummy(w) {
     const an = w.rng() * TAU, d = Math.sqrt(w.rng()) * R, x = clamp(w.map.W / 2 + Math.cos(an) * d, 40, w.map.W - 40), y = clamp(w.map.H / 2 + Math.sin(an) * d, 40, w.map.H - 40);
     if (w.archers.some((a) => a.alive && Math.hypot(a.x - x, a.y - y) < 260)) continue;
     const big = w.rng() < 0.12 + Math.min(0.3, w.t / 600), hp = (big ? 90 : 26) * (1 + w.t / 110);
-    const u = mkUnit(w, { kind: 'dummy', big, x, y, r: big ? 27 : 18, hp, maxHp: hp, xp: big ? 38 : 13, ang: w.rng() * TAU });
+    const u = mkUnit(w, { kind: 'dummy', big, x, y, r: big ? 27 : 18, hp, maxHp: hp, xp: big ? 48 : 17, ang: w.rng() * TAU });
     freeSpot(w, u); w.units.push(u); return;
   }
 }

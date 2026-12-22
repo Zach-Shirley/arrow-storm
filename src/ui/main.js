@@ -199,6 +199,7 @@ function drain() {
       case 'quiver': if (mine) { play('pick', 0.5); if (e.card) toast('Spoils', `${CARD[e.card].name} joins your next choice.`, 2.2); } break;
       case 'breath': ringFx(x, y, 150, '#ffd9a0', 0.6, 0.4); if (mine) toast('One more breath', '', 1.6); break;
       case 'wave': play('horn', e.boss ? 0.6 : 0.26, e.boss ? 0.8 : 1.25); toast(`Wave ${e.n}`, e.boss ? w.boss?.name || '' : '', e.boss ? 2.6 : 1.6); break;
+      case 'late': toast('The storm is here', 'It hurts more every second. Finish the boss.', 3); play('horn', 0.4, 0.7); break;
       case 'clear': checkpoint(); play('pick', 0.4); break;
     }
   }

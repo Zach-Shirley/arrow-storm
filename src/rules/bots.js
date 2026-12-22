@@ -70,7 +70,8 @@ function decide(w, a, k, b) {
     mx = nx * f - ny * b.dir * (dummy ? 0.35 : 0.85); my = ny * f + nx * b.dir * (dummy ? 0.35 : 0.85);
     if (!b.fire && !flee && d > 60) { mx = nx - ny * b.dir * 0.5; my = ny + nx * b.dir * 0.5; }
     if (!arena) { mx = mx * 0.6 + cx * 1.3; my = my * 0.6 + cy * 1.3; }
-    if (a.c.stand && crowd < 0.7 && b.fire && hpf > 0.4) mx = my = 0;
+    if (a.c.stand && crowd < 0.5 && b.fire && hpf > 0.55) mx = my = 0;
+    if (a.c.blade && a.dashes > 0 && d < 130 && !dummy && hpf > 0.4 && k.dodge > 0.3 && w.rng() < 0.5) { i.mx = nx; i.my = ny; i.dash = true; return; }
   } else {
     if (Math.hypot(b.goX - a.x, b.goY - a.y) < 90 || !b.goX || w.rng() < 0.02) { const R = arena ? w.storm.r * 0.75 : 420, an = w.rng() * TAU, m = w.map; b.goX = clamp(m.W / 2 + Math.cos(an) * R * w.rng(), 80, m.W - 80); b.goY = clamp(m.H / 2 + Math.sin(an) * R * w.rng(), 80, m.H - 80); }
     mx = b.goX - a.x; my = b.goY - a.y; const L = Math.hypot(mx, my) || 1; mx /= L; my /= L;

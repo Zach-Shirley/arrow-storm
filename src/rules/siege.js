@@ -20,7 +20,7 @@ export const MOBS = {
   bell: { name: 'Bell Ringer', cost: 3.4, hp: 80, r: 19, spd: 64, dmg: 8, xp: 23, from: 9 },
 };
 export const BOSSES = {
-  bullseye: { name: 'The Bullseye', hp: 1000, r: 62, spd: 70, dmg: 22, xp: 170 },
+  bullseye: { name: 'The Bullseye', hp: 850, r: 62, spd: 66, dmg: 17, xp: 170 },
   crowmother: { name: 'The Crowmother', hp: 2500, r: 50, spd: 170, dmg: 20, xp: 300, flies: true },
   king: { name: 'The Wicker King', hp: 6200, r: 72, spd: 62, dmg: 26, xp: 500 },
 };
@@ -62,8 +62,13 @@ function edge(w) {
   while (Math.hypot(x - p.x, y - p.y) < 420 && k++ < 12);
   return [x, y];
 }
+export const STORM_AT = 150; // seconds into a boss wave before the storm closes in on the archer
 export function stepSiege(w) {
   const p = w.archers[0]; w.waveT += DT;
+  if (w.waveT > STORM_AT && w.gap <= 0 && w.tick % 30 === 0) {
+    if (!w.stormOn) { w.stormOn = true; if (w.fx) w.ev.push({ t: 'late' }); }
+    hurt(w, p, p.maxHp * 0.004 * (1 + (w.waveT - STORM_AT) / 12), null, 'storm');
+  } else if (w.waveT < 1) w.stormOn = false;
   if (w.gap > 0) {
     if ((w.gap -= DT) <= 0) {
       w.wave++; w.waveT = 0; const l = waveList(w.wave, w.rng); w.queue = l.mobs; w.spawnT = 0;
