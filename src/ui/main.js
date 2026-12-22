@@ -138,7 +138,7 @@ addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); mouse.down = false; });
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('pointerdown', (e) => {
-  unlockAudio(); if (state !== 'play') return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch {}
+  unlockAudio(); if (state !== 'play') return; if (e.pointerType !== 'mouse') e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch {}
   if (e.pointerType === 'mouse') { setTouch(false); mouse.x = e.clientX; mouse.y = e.clientY; return; }
   setTouch(true); const s = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }; if (e.clientX < innerWidth / 2) { if (!st.l) st.l = s; } else if (!st.r) st.r = s; drawSticks();
 });

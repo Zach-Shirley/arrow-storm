@@ -34,7 +34,9 @@ try {
     const x0 = await p.evaluate(() => __storm.me.x);
     if (v.n === 'desk') {
       await p.keyboard.down('KeyD'); await p.mouse.move(900, 300); await p.mouse.down();
-      await p.waitForTimeout(1500); await p.keyboard.press('Space'); await p.waitForTimeout(200);
+      await p.waitForTimeout(1500);
+      const n0 = await p.evaluate(() => __storm.me.dashes); await p.mouse.down({ button: 'right' }); await p.waitForTimeout(60);
+      ok(await p.evaluate((n) => __storm.me.dashes < n, n0), 'desk: right click dodges while shooting'); await p.mouse.up({ button: 'right' }); await p.waitForTimeout(200);
       await p.keyboard.up('KeyD'); await p.mouse.up();
     } else {
       const c = await ctx.newCDPSession(p), W = v.o.viewport.width, H = v.o.viewport.height;
