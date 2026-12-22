@@ -228,7 +228,7 @@ const P0 = () => buildLook(me); let hudT = 0; const last = {}; const set = (el, 
 function refreshBuild() { const ids = [...new Set(me.order)]; $('#build').innerHTML = ids.map((id) => `<div class="chip" title="${CARD[id].name}">${iconSvg(id, 24)}${me.c[id] > 1 ? `<em>${me.c[id]}</em>` : ''}</div>`).join(''); }
 function hudTick(dt) {
   if (toastT > 0 && (toastT -= dt) <= 0) { $('#toast').classList.remove('show'); if (toastQ.length) toast(...toastQ.shift()); }
-  if (streakT > 0 && (streakT -= dt) <= 0) { streak = 0; $('#streak').className = ''; } else if (streak >= 5) { set('#streak', 'sk', `${streak}<small>at once</small>`); const el = $('#streak'); el.className = 'show'; el.style.setProperty('--k', Math.min(2.1, 1 + streak / 28)); el.style.color = P0().cols[0] || '#ffd98c'; }
+  if (streakT > 0 && (streakT -= dt) <= 0) { streak = 0; $('#streak').className = ''; } else if (streak >= 5) { set('#streak', 'sk', `${streak}<small>kill chain</small>`); const el = $('#streak'); el.className = 'show'; el.style.setProperty('--k', Math.min(2.1, 1 + streak / 28)); el.style.color = P0().cols[0] || '#ffd98c'; }
   heat = Math.max(0, heat - dt * (0.12 + heat * 0.42)); setHeat(heat * (0.3 + P0().power), P0().themes || []);
   if ((hudT -= dt) > 0) return; hudT = 0.1;
   $('.hp b').style.transform = `scaleX(${Math.max(0, me.hp / me.maxHp)})`; set('.hp span', 'hp', `${Math.ceil(me.hp)} / ${me.maxHp}`); $('.xp b').style.transform = `scaleX(${Math.min(1, me.xp / need(me.lvl))})`; set('.xp span', 'xp', `Level ${me.lvl}`); $('#bDash').classList.toggle('wait', me.dashes < 1);
