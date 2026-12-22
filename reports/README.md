@@ -113,7 +113,29 @@ By map, with a medium-level bot on Steady (13 sieges each) and 5 arena rounds ea
 | Broken Mill | 77% | 7 / 5% | 3 / 2% | 2 / 1% |
 | Lantern Fen | 69% | 8 / 27% | 2 / 6% | 6 / 5% |
 
-With 13 sieges a map, the gap between 54% and 77% is within chance. Bots don't plan around terrain: they wander into it. A person who does should get more from it. The card and pair tables above were measured on the earlier, plainer maps.
+With 13 sieges a map, the gap between 54% and 77% is within chance. Bots don't plan around terrain: they wander into it. A person who does should get more from it. The card and pair tables above were measured on the earlier, plainer maps; round 6 below replaces them.
+
+## Round 6: cards measured again on the current maps
+
+The earlier card tables were made on plainer maps. This round used all four current maps, evenly: 3,200 sieges and 400 arena rounds (9,600 archers) before changing anything, then the same again on new seeds. Each common card was taken about 1,000 to 1,300 times per mode, epics about 300 to 400. Files: `round-6.md`, `round-6-after.md`, `lab-cards-round-6.md`, `lab-pairs-round-6.md`.
+
+A card counted as a must-pick if its lift was above +5 even at the low end of the margin, and as dead if it was clearly below zero in both modes, or below -2 even at the high end of the margin. Three cards qualified. Lift is in points: rivals outlasted in the arena, waves cleared in the siege.
+
+| Card | Arena before | Arena after | Siege before | Siege after |
+|---|---|---|---|---|
+| Vanish | +10.3 ± 2.4 | +2.1 ± 2.4 | +0.3 ± 2.3 | -1.0 ± 2.3 * |
+| Bladed Cloak | -4.0 ± 2.3 | -2.6 ± 2.4 | -2.4 ± 2.2 | -1.2 ± 2.2 |
+| Scatter Bow | -6.7 ± 4.5 | -3.8 ± 4.6 | +4.4 ± 4.1 | +2.5 ± 4.1 |
+
+\* Measured with a slightly shorter Vanish (0.35 seconds) than the final one (0.5). The sieges after the change were not run again with the final value.
+
+- **Vanish** was too strong because arena rivals forgot you completely and turned on someone else. They now keep shooting at the spot where they last saw you, as siege enemies already did. Unseen time went from 0.6 to 0.5 seconds and the damage bonus from 35% to 50%.
+- **Bladed Cloak** cuts for 350% of arrow damage (was 220%), and nothing can hurt you for half a second afterwards. Two other arena batches with this version gave -3.1 and -1.4, so it is probably still a little weak there. Bots spend their last dodge to charge people, which a person need not do.
+- **Scatter Bow** keeps its full range and has a tighter cone (26 degrees, was 34), with a smaller close-up bonus (60%, was 70%).
+
+Blood Price does the most for damage among the health-for-power cards (+74%) but lowers siege results by 2 to 3 points when taken at random, in both batches. That is a real trade, not a must-pick. Flashpoint has too few samples to judge. Finisher, Winter's Stand and Deep Freeze add little damage in the lab, but full runs show no clear loss from taking them.
+
+No pair of cards stood out in full runs. In the pair lab (4 fights each) the strongest are One Perfect Arrow + Swarm Mind, Scorched Earth + Living Flame, Skipping Arrow + Swarm Mind and Boomerang Fletching + Splinter.
 
 ## What this can't tell you
 

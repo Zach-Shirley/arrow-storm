@@ -44,6 +44,8 @@ export function draftPick(w, a, offer) {
 export function thinkBot(w, a) {
   const k = SKILLS[a.skill], b = a.ai || (a.ai = { t: w.rng() * 0.3, tgt: null, err: 0, errG: 0, dir: w.rng() < 0.5 ? 1 : -1, dirT: 0, goX: 0, goY: 0, rolled: 0, wantAng: 0, fire: false, seen: {}, rest: 0 });
   const i = a.in;
+  // A rival who vanishes leaves a memory: keep aiming at the spot where they were, as siege enemies do.
+  if (b.tgt && b.tgt.hidden > 0) { const u = b.tgt; b.tgt = { of: u, kind: u.kind, alive: true, x: u.px, y: u.py, px: u.px, py: u.py, r: u.r, hp: u.hp, maxHp: u.maxHp, dashT: 0 }; }
   if ((b.t -= DT) <= 0) { b.t = k.think * (0.8 + w.rng() * 0.4); decide(w, a, k, b); }
   // aim: turn towards where we think the target is, with a drifting error
   b.err += (b.errG - b.err) * 0.06;
@@ -61,16 +63,18 @@ function decide(w, a, k, b) {
   b.errG = (w.rng() + w.rng() - 1) * k.aim * 2;
   if ((b.dirT -= k.think) <= 0) { b.dirT = 0.7 + w.rng() * 1.6; b.dir = w.rng() < 0.5 ? 1 : -1; }
   // look around
+  const old = b.tgt && (b.tgt.of || b.tgt), spot = b.tgt && b.tgt.of && b.tgt.of.alive && b.tgt.of.hidden > 0 ? b.tgt : null;
   let foe = null, fs = -1e9, prey = null, ps = -1e9, crowd = 0, cx = 0, cy = 0;
   for (const u of w.units) {
     if (!u.alive || u.team === a.team || u.hidden > 0) continue;
     const dx = u.x - a.x, dy = u.y - a.y, d = Math.hypot(dx, dy); if (d > k.see || (u.kind === 'archer' && unseen(u, a.x, a.y))) continue;
     const isDummy = u.kind === 'dummy';
-    let s = -d / 100 + (u === b.tgt ? 1.2 : 0) + (isDummy ? 0 : (1 - u.hp / u.maxHp) * 2.5);
+    let s = -d / 100 + (u === old ? 1.2 : 0) + (isDummy ? 0 : (1 - u.hp / u.maxHp) * 2.5);
     if (d < 520 && !a.c.ghost && (u.kind !== 'mob' || !u.flies) && blocked(w, a.x, a.y, u.x, u.y)) s -= 5;
     if (u.shieldAng !== undefined && a.s.pierce < 1) s -= 1.5; if (u.mob === 'bell') s += 1.5;
     if (isDummy) { if (s > ps) { ps = s; prey = u; } } else { if (s > fs) { fs = s; foe = u; } if (d < 300) { const f = (300 - d) / 300 * (u.boss ? 2.5 : 1); crowd += f; cx -= (dx / d) * f; cy -= (dy / d) * f; } }
   }
+  if (spot) { const s = 1.2 - Math.hypot(spot.x - a.x, spot.y - a.y) / 100 + (1 - spot.hp / spot.maxHp) * 2.5; if (s > fs) { fs = s; foe = spot; } }
   const range = Math.min(a.s.range * (a.s.ret ? 0.9 : 0.95), k.see), t = foe && (!prey || !arena || fs > ps - (a.lvl < 5 ? 0.5 : 2.4) || Math.hypot(foe.x - a.x, foe.y - a.y) < (a.lvl < 5 ? 300 : 420)) ? foe : prey || foe;
   b.tgt = t; b.fire = false;
   let mx = 0, my = 0;

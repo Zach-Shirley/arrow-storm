@@ -99,7 +99,7 @@ export function recompute(a) {
   s.draw = b.draw * (1 + n('heavy') * val('heavy').slow + n('siege') * val('siege').slow);
   const longM = 1 + n('long') * val('long').range;
   s.speed = Math.min(1700, b.speed * longM * Math.pow(1 - val('broad').slow, n('broad')));
-  s.range = b.range * longM * (s.scatter ? 1 - val('stormbow').range : 1);
+  s.range = b.range * longM;
   s.size = 5 * (1 + n('broad') * val('broad').size + n('siege') * val('siege').size);
   s.bounce = n('bounce') * val('bounce').n + n('kindling') * val('kindling').b;
   s.bounceDmg = n('bounce') * val('bounce').dmg;
@@ -660,7 +660,7 @@ function stepArcher(w, a) {
   if (a.dashT > 0) {
     a.dashT -= DT; const v = Math.max(820, s.move * 3.2); a.x += Math.cos(a.dashA) * v * DT; a.y += Math.sin(a.dashA) * v * DT; a.still = 0;
     if (c.blade) near(w, a.x, a.y, a.r + 6, a.team, (u) => { if (!a.dashHits.includes(u.id)) w.q.push(u); });
-    if (w.q.length) for (const u of w.q.splice(0)) { a.dashHits.push(u.id); hurt(w, u, s.dmg * val('blade').f * c.blade, a, 'blade', 1); a.dashCd -= s.dashCd * 0.5; }
+    if (w.q.length) for (const u of w.q.splice(0)) { a.dashHits.push(u.id); hurt(w, u, s.dmg * val('blade').f * c.blade, a, 'blade', 1); a.inv = Math.max(a.inv, val('blade').safe); a.dashCd -= s.dashCd * 0.5; }
   } else if (!ice) {
     const v = s.move * (1 - a.chill * val('chill').slow) * (a.draw > 0 ? 0.92 : 1) * (a.ground & WATER ? 1 - TERRAIN.slow : 1);
     a.vx += (mx * v - a.vx) * 0.3; a.vy += (my * v - a.vy) * 0.3; a.x += a.vx * DT; a.y += a.vy * DT;
