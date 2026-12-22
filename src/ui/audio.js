@@ -40,14 +40,14 @@ function build() {
   buf.wind = render(6, (d, s, n) => { let a = 0, b = 0; for (let i = 0; i < n; i++) { const t = i / n, g = 0.5 + 0.3 * Math.sin(t * 6.283) + 0.2 * Math.sin(t * 6.283 * 3); a += (noise() - a) * 0.02; b += (a - b) * 0.06; d[i] = b * g; } const f = (s * 0.4) | 0; for (let i = 0; i < f; i++) d[i] = d[i] * (i / f) + d[n - f + i] * (1 - i / f); });
 }
 export function unlockAudio() {
-  if (ready) { if (ac.state === 'suspended' && !document.hidden) ac.resume(); return; }
+  if (ready) { if (ac.state !== 'running' && !document.hidden) ac.resume(); return; }
   try {
     ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); const comp = ac.createDynamicsCompressor(); master.connect(comp); comp.connect(ac.destination); build(); ready = true; setVolume();
     wind = ac.createBufferSource(); wind.buffer = buf.wind; wind.loop = true; wind.loopEnd = 5.6; const g = ac.createGain(); g.gain.value = 0.09; wind.connect(g); g.connect(master); wind.start(); for (const k of ['drive', 'ember', 'storm', 'frost', 'splinter']) { const q = ac.createBufferSource(), v = ac.createGain(); q.buffer = buf['L_' + k]; q.loop = true; q.loopEnd = q.buffer.duration - 0.3; v.gain.value = 0; q.connect(v); v.connect(master); q.start(); loops[k] = v; }
   } catch { ready = false; }
 }
 export function setVolume() { if (master) master.gain.value = save.set.mute ? 0 : save.set.vol; }
-export function quiet(on) { if (ac) on ? ac.suspend() : ac.resume(); }
+export function quiet(on) { if (ac) (on ? ac.suspend() : ac.resume()).catch(() => {}); }
 // gap: the shortest time between two of the same sound, so big builds do not turn to static
 export function play(name, vol = 1, rate = 1, gap = 0.035, pan = 0, pure = false) {
   if (!ready || save.set.mute || !buf[name] || ac.state !== 'running') return;

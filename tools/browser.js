@@ -7,7 +7,9 @@ const req = createRequire(import.meta.url);
 const pw = process.env.PLAYWRIGHT ? req(path.resolve(process.env.PLAYWRIGHT)) : req('playwright');
 const url = process.argv[2] || 'http://localhost:8377/', only = process.argv[3], out = 'test-shots';
 fs.mkdirSync(out, { recursive: true });
-const b = await pw.chromium.launch({ channel: process.env.CHANNEL || 'chrome', args: ['--mute-audio'] });
+// BROWSER=firefox or webkit tests those instead. Windows WebKit has no sound at all.
+const B = process.env.BROWSER || 'chromium';
+const b = await pw[B].launch(B === 'chromium' ? { channel: process.env.CHANNEL || 'chrome', args: ['--mute-audio'] } : B === 'firefox' ? { firefoxUserPrefs: { 'media.volume_scale': '0.0' } } : {});
 const problems = [];
 const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) problems.push(m); };
 const views = [
@@ -17,7 +19,7 @@ const views = [
 ].filter((v) => !only || v.n === only);
 try {
   for (const v of views) {
-    const ctx = await b.newContext(v.o), p = await ctx.newPage();
+    const ctx = await b.newContext(B === 'firefox' ? { ...v.o, isMobile: undefined } : v.o), p = await ctx.newPage();
     p.on('pageerror', (e) => { problems.push(`${v.n}: ${e.message}`); console.log('ERR', e.stack); });
     p.on('console', (m) => { if (m.type() === 'error') problems.push(`${v.n} console: ${m.text()}`); });
     const shot = (n) => p.screenshot({ path: `${out}/${v.n}-${n}.png` });
@@ -35,12 +37,14 @@ try {
     if (v.n === 'desk') {
       await p.keyboard.down('KeyD'); await p.mouse.move(900, 300); await p.mouse.down();
       await p.waitForTimeout(1500);
-      const n0 = await p.evaluate(() => __storm.me.dashes); await p.mouse.down({ button: 'right' }); await p.waitForTimeout(60);
+      const n0 = await p.evaluate(() => __storm.me.dashes); await p.mouse.down({ button: 'right' }); await p.waitForFunction((n) => __storm.me.dashes < n, n0, { timeout: 1500 }).catch(() => {});
       ok(await p.evaluate((n) => __storm.me.dashes < n, n0), 'desk: right click dodges while shooting'); await p.mouse.up({ button: 'right' }); await p.waitForTimeout(200);
       await p.keyboard.up('KeyD'); await p.mouse.up();
     } else {
-      const c = await ctx.newCDPSession(p), W = v.o.viewport.width, H = v.o.viewport.height;
-      const T = (type, pts) => c.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) });
+      const c = B === 'chromium' && await ctx.newCDPSession(p), W = v.o.viewport.width, H = v.o.viewport.height;
+      // Only Chrome takes real multi-touch from a script; elsewhere the page gets made-up touch pointers.
+      const held = new Map(), fake = (type, id, x, y) => p.evaluate(([type, id, x, y]) => (window.__q ||= new Map(), type === 'pointerdown' && __q.set(id, document.elementFromPoint(x, y)), __q.get(id)).dispatchEvent(new PointerEvent(type, { pointerId: 900 + id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true })), [type, id, x, y]);
+      const T = async (type, pts) => { if (!c) { for (const [x, y, id] of pts) { await fake(held.has(id) ? 'pointermove' : 'pointerdown', id, x, y); held.set(id, [x, y]); } if (type === 'touchEnd') for (const [id, q] of held) await fake('pointerup', id, ...q); return; } return c.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) }); };
       const L0 = [W * 0.2, H * 0.6, 1], L1 = [W * 0.2 + 50, H * 0.6, 1];
       await T('touchStart', [L0]); await T('touchMove', [L1]);
       await T('touchStart', [L1, [W * 0.62, H * 0.55, 2]]); await T('touchMove', [L1, [W * 0.62 + 40, H * 0.5, 2]]);

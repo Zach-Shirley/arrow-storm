@@ -68,7 +68,7 @@ node tools/browser.js   # browser check, needs Playwright
 
 ## Tested, and not
 
-Rules tests, thousands of simulated runs, a speed stress test, and automated Chrome runs at desktop, phone and landscape phone sizes with simulated touch. Not tested: a physical phone, Safari, Firefox, the sound by ear, or difficulty with human players. Bots are not people, so win rates for humans will differ.
+Rules tests, thousands of simulated runs, a speed stress test, and automated Chrome runs at desktop, phone and landscape phone sizes with simulated touch. The same check passes in Firefox 148 and in WebKit 26.4 on Windows. That WebKit has no sound and is not Safari on an iPhone. Not tested: a physical phone, real Safari, the sound by ear, or difficulty with human players. Bots are not people, so win rates for humans will differ.
 
 ## Credits
 
