@@ -1,0 +1,250 @@
+import { createWorld, step, makeOffer, takeCard, giveCard, recompute, need, BOWS, DT, blocked, stormTarget, PVP, REST } from '../rules/world.js';
+import { CARDS, CARD, THEMES, RARITY, synergies, SHARD_BASE, SHARD_RANGE } from '../rules/cards.js';
+import { MAPS } from '../rules/maps.js';
+import { SKILLS } from '../rules/bots.js';
+import { SIEGE_DIFF, LAST_WAVE } from '../rules/siege.js';
+import { initRender, resize, draw, cam, puff, ringFx, zapFx, numFx, inView, resetFx, viewSize } from './render.js';
+import { save, load, store, wipe, CLOAKS, FEATS, unlockedKeys, award } from './save.js';
+import { unlockAudio, setVolume, play, quiet } from './audio.js';
+import { iconSvg } from './icons.js';
+
+const $ = (s) => document.querySelector(s), ov = $('#ov'), hud = $('#hud'), cv = $('#c');
+load(); initRender(cv);
+const touchFirst = matchMedia('(pointer:coarse)').matches;
+if (save.set.auto === null) save.set.auto = touchFirst;
+let w = null, me = null, state = 'menu', offer = null, offerAt = 0, acc = 0, lastT = 0, snap = true, spoilsTaken = 0, endT = 0, lost = false, touch = touchFirst, startWave = 0;
+const keys = new Set(), mouse = { x: innerWidth / 2, y: 0, down: false }, st = { l: null, r: null }; let dashQ = false;
+const NAMES = 'Wren,Tamsin,Oakley,Bram,Isolde,Fenn,Marrow,Pike,Juniper,Sorrel,Quill,Hawthorn,Ash,Rook,Linnet,Bracken,Teasel,Garrick,Maple,Corin,Thistle,Vesper,Alder,Heron,Birch,Nettle,Osric,Flint,Rowan,Sable'.split(',');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const fmt = (n) => Math.round(n).toLocaleString('en-US'), clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+// ------------------------------------------------------------------ run control
+function start(o = {}) {
+  const mode = o.mode || save.mode, diff = o.diff || save.diff, map = o.map || save.map, seed = o.seed || (Math.random() * 2 ** 31) | 0, un = unlockedKeys(); store(); resetFx();
+  const human = { name: 'You', bow: save.bow, cloak: save.cloak }; let archers = [human];
+  if (mode === 'arena') {
+    const nm = NAMES.slice().sort(() => Math.random() - 0.5), bows = Object.keys(BOWS).filter((b) => !BOWS[b].lock || un.has(BOWS[b].lock)), S = SKILLS[diff].styles;
+    for (let i = 0; i < 23; i++) archers.push({ name: nm[i], bot: true, skill: diff, style: S[i % S.length], bow: bows[(Math.random() * bows.length) | 0], cloak: (i + 1 + ((Math.random() * 3) | 0)) % CLOAKS.length });
+  }
+  const cp = o.resume; if (cp) human.build = cp.order;
+  w = createWorld({ mode, diff, map, seed, archers, unlocked: un, fx: true }); me = w.archers[0]; spoilsTaken = 0; startWave = 0;
+  if (cp) { w.wave = startWave = cp.wave; w.endless = cp.wave >= LAST_WAVE; me.lvl = cp.lvl; me.xp = cp.xp; me.rerolls = cp.rerolls; me.breath = cp.breath; Object.assign(me, cp.st || {}); me.by = { ...(cp.by || {}) }; w.t = cp.t || 0; recompute(me); me.hp = Math.min(me.maxHp, cp.hp); }
+  if (mode === 'siege' && !cp) save.siegeRun = null;
+  offer = null; state = 'play'; acc = 0; endT = 0; snap = true; mouse.down = false; dashQ = false; st.l = st.r = null; keys.clear(); hide(); hud.hidden = false; $('#bDash').hidden = !touch; feed.length = 0; $('#feed').innerHTML = ''; refreshBuild(); setMuteIcon();
+  toast(mode === 'arena' ? 'Outlast 23 archers' : cp ? `Back to wave ${cp.wave + 1}` : 'Hold the field', mode === 'arena' ? 'Shoot straw targets to level up. Stay inside the red ring.' : touch ? 'Left thumb moves. Right thumb aims.' : 'Hold the mouse to draw and shoot. Space to dodge.', 3.4);
+}
+function checkpoint() { save.siegeRun = { wave: w.wave, order: me.order, lvl: me.lvl, xp: me.xp, rerolls: me.rerolls, hp: me.hp, breath: me.breath, by: me.by, t: w.t, map: w.map.id, diff: w.diff, bow: me.bow, st: { kills: me.kills, straw: me.straw, dealt: me.dealt, best: me.best } }; store(); }
+function result() {
+  const themes = {}; for (const id of me.order) themes[CARD[id].theme] = (themes[CARD[id].theme] || 0) + 1;
+  const cleared = w.mode === 'siege' ? (w.won && !w.endless ? LAST_WAVE : Math.max(startWave, w.waveLog.length ? w.waveLog[w.waveLog.length - 1].n : 0)) : 0;
+  return { mode: w.mode, diff: w.diff, map: w.map.id, place: me.alive ? 1 : me.place, cleared, lvl: me.lvl, kills: me.kills, straw: me.straw, best: me.best, dealt: me.dealt, by: me.by, cards: me.c, themes, spoils: spoilsTaken, t: me.alive ? w.t : me.diedAt || w.t };
+}
+function finish() {
+  if (state === 'end') return; state = 'end'; const r = result(), won = r.mode === 'arena' ? r.place === 1 : w.won; save.runs++; const got = award(r);
+  const key = `${r.mode}:${r.diff}`, prev = save.best[key], val = r.mode === 'arena' ? r.place : r.cleared, better = prev === undefined || (r.mode === 'arena' ? val < prev : val > prev); if (better) save.best[key] = val;
+  if (r.mode === 'siege') { if (w.won && !w.endless) checkpoint(); else save.siegeRun = null; } store(); play(won ? 'win' : 'lose', 0.7);
+  const head = r.mode === 'arena' ? (won ? 'Last archer standing' : `You placed ${r.place} of 24`) : won ? 'The straw army is beaten' : r.cleared ? `You cleared ${r.cleared} wave${r.cleared > 1 ? 's' : ''}` : 'Overrun on the first wave';
+  const why = won ? `${r.mode === 'arena' ? SKILLS[r.diff].name : SIEGE_DIFF[r.diff].name}, ${MAPS[r.map].name}.` : `Defeated by ${esc(me.diedTo || 'the storm')} on ${MAPS[r.map].name}, ${(r.mode === 'arena' ? SKILLS : SIEGE_DIFF)[r.diff].name}.`;
+  const KN = { arrow: 'Arrows', shard: 'Shards', bolt: 'Lightning', fire: 'Fire', blast: 'Explosions', orbit: 'Orbiting arrows', trap: 'Traps', blade: 'Bladed cloak', frost: 'Frost ring' }, tot = r.dealt || 1, src = Object.entries(r.by).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  show('dim', `<div class="panel"><h2>${head}</h2><p class="dim">${why}${better && prev !== undefined ? ' New best.' : ''}</p>
+  <div class="row" style="margin:12px 0"><button class="go" data-a="again">Play again</button>${won && r.mode === 'siege' && !w.endless ? '<button class="on" data-a="endless">Keep going past wave 15</button>' : ''}<button data-a="menu">Menu</button></div>
+  ${got.map((f) => `<div class="keep"><b>${f.name}.</b> You unlocked ${f.gives}.</div>`).join('')}
+  <div class="sum">${[[clock(r.t), 'Time'], [r.lvl, 'Level'], r.mode === 'arena' ? [r.kills, 'Archers defeated'] : [r.straw, 'Enemies defeated'], [fmt(r.dealt), 'Damage'], [fmt(r.dealt / Math.max(1, r.t)), 'Damage per second'], [fmt(r.best), 'Biggest hit']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('')}</div>
+  <h3>Your build</h3>${buildList(me)}
+  ${src.length ? `<h3>Where the damage came from</h3><div class="dmg">${src.map(([k, v]) => `<span>${KN[k] || k}</span><i style="width:${Math.max(1, (100 * v) / src[0][1])}%"></i><span>${Math.round((100 * v) / tot)}%</span>`).join('')}</div>` : ''}</div>`);
+}
+const buildList = (a) => { const ids = [...new Set(a.order)]; return ids.length ? `<div class="list">${ids.map((id) => `<div class="it">${iconSvg(id)}<div><b>${CARD[id].name}${a.c[id] > 1 ? ` ×${a.c[id]}` : ''}</b><br>${CARD[id].text}</div></div>`).join('')}</div>` : '<p class="dim">No upgrades yet.</p>'; };
+
+// ------------------------------------------------------------------ draft
+function openDraft() {
+  offer = makeOffer(w, me); if (!offer.length) { me.pending = 0; offer = null; return; }
+  state = 'draft'; offerAt = performance.now(); play('level', 0.6); mouse.down = false; st.l = st.r = null; paintDraft();
+}
+function paintDraft() {
+  const lvl = me.lvl - me.pending + 1;
+  show('dim', `<div style="display:grid;gap:12px;justify-items:center;width:100%"><h2 style="text-align:center;margin:0">Level ${lvl}. Pick one.${me.pending > 1 ? ` <span class="dim small">${me.pending - 1} more after this</span>` : ''}</h2>
+  <div class="cards" style="--n:${offer.length};--w:${offer.length > 3 ? 1120 : 900}px">${offer.map((id, i) => { const c = CARD[id], n = me.c[id] || 0, syn = synergies(id, me.c).sort((a, b) => me.c[b] - me.c[a]).slice(0, 3);
+    return `<button class="card ${c.rar}" style="--t:${THEMES[c.theme].color}" data-card="${id}">${iconSvg(id, 40)}<kbd>${i + 1}</kbd><strong>${c.name}</strong><span class="tag">${id === offer.spoil ? 'Spoils, ' : ''}${THEMES[c.theme].name}, ${RARITY[c.rar].name.toLowerCase()}${c.max > 1 ? `, ${n} of ${c.max} held` : ''}</span><p>${c.text}</p>${c.more ? `<p class="more">${c.more}</p>` : ''}${syn.length ? `<span class="works">Works with ${syn.map((s) => CARD[s].name).join(', ')}</span>` : ''}</button>`; }).join('')}</div>
+  <div class="row c"><button data-a="reroll" ${me.rerolls ? '' : 'disabled'}>New cards (${me.rerolls} left)</button></div></div>`);
+}
+function choose(id) {
+  if (state !== 'draft' || performance.now() - offerAt < 260 || !offer.includes(id)) return; // short lock so a held trigger can't pick for you
+  if (id === offer.spoil) spoilsTaken++; save.seen[id] = 1; const l = me.lvl - me.pending + 1; takeCard(w, me, id, offer); if (l % 5 === 0) me.rerolls++; play('pick', 0.6); refreshBuild();
+  if (me.pending > 0) openDraft(); else { offer = null; hide(); state = 'play'; lastT = performance.now(); acc = 0; me.inv = Math.max(me.inv, 0.5); }
+}
+function reroll() { if (state === 'draft' && me.rerolls > 0) { me.rerolls--; const sp = offer.spoil; if (sp) me.spoils.unshift(sp); offer = makeOffer(w, me); offerAt = performance.now(); play('click', 0.5); paintDraft(); } }
+
+// ------------------------------------------------------------------ screens
+function show(cls, html) { ov.className = `show ${cls}`; ov.innerHTML = html; ov.scrollTop = 0; }
+function hide() { ov.className = ''; ov.innerHTML = ''; }
+let backTo = 'menu';
+function menu() {
+  state = 'menu'; hud.hidden = true; const un = unlockedKeys(), D = save.mode === 'arena' ? SKILLS : SIEGE_DIFF, b = save.best[`${save.mode}:${save.diff}`], sr = save.siegeRun; if (MAPS[save.map]?.lock && !un.has(MAPS[save.map].lock)) save.map = 'field';
+  show('menu', `<div style="width:min(860px,100%)"><h1>Arrow Storm</h1><p class="lead">Every level offers three upgrades. They all stack, and they all affect each other.</p><div class="panel">
+  <div class="row c" style="margin-bottom:14px"><button class="go" data-a="play">Play</button>${sr ? `<button class="on" data-a="resume">Continue siege, wave ${sr.wave + 1}</button>` : ''}</div>
+  <div class="two"><button class="pick ${save.mode === 'arena' ? 'on' : ''}" data-mode="arena"><strong>Arena</strong><span>24 archers, one life, a closing storm. Everyone levels up. About 4 minutes.</span></button><button class="pick ${save.mode === 'siege' ? 'on' : ''}" data-mode="siege"><strong>Siege</strong><span>You against 15 waves of living straw and 3 bosses, then endless. About 7 minutes.</span></button></div>
+  <div class="lab">Difficulty</div><div class="row">${['easy', 'medium', 'hard'].map((d) => `<button class="${save.diff === d ? 'on' : ''}" data-diff="${d}">${D[d].name}</button>`).join('')}</div><p class="small dim">${save.mode === 'arena' ? 'Rivals: ' + D[save.diff].text + ' Their health and damage are the same as yours at every setting.' : D[save.diff].text}${b !== undefined ? ` Your best: ${save.mode === 'arena' ? `place ${b}` : `${b} waves`}.` : ''}</p>
+  <div class="lab">Map</div><div class="row">${Object.entries(MAPS).map(([k, m]) => `<button class="${save.map === k ? 'on' : ''}" data-map="${k}" ${m.lock && !un.has(m.lock) ? 'disabled title="Unlock it in Feats"' : ''}>${m.name}${m.lock && !un.has(m.lock) ? ' (locked)' : ''}</button>`).join('')}</div><p class="small dim">${MAPS[save.map].blurb}</p>
+  <div class="lab">Bow</div><div class="row">${Object.entries(BOWS).map(([k, m]) => `<button class="${save.bow === k ? 'on' : ''}" data-bow="${k}" ${m.lock && !un.has(m.lock) ? 'disabled title="Unlock it in Feats"' : ''}>${m.name}${m.lock && !un.has(m.lock) ? ' (locked)' : ''}</button>`).join('')}</div><p class="small dim">${BOWS[save.bow].text}</p>
+  <div class="lab">Cloak</div><div class="row">${CLOAKS.map((c, i) => `<button class="sw ${save.cloak === i ? 'on' : ''}" style="background:${c.c}" data-cloak="${i}" aria-label="${c.name}" title="${c.name}${c.feat && !save.feats[c.feat] ? ' (locked)' : ''}" ${c.feat && !save.feats[c.feat] ? 'disabled' : ''}></button>`).join('')}</div>
+  </div><div class="row c" style="margin-top:14px"><button data-a="help">How to play</button><button data-a="codex">All ${CARDS.length} upgrades</button><button data-a="feats">Feats (${Object.keys(save.feats).length} of ${FEATS.length})</button><button data-a="set">Settings</button></div></div>`);
+}
+const back = '<div class="row" style="margin-top:16px"><button class="on" data-a="back">Back</button></div>';
+function help() { show('dim', `<div class="panel"><h2>How to play</h2><p><b>Move</b> with WASD or the arrow keys. <b>Aim</b> with the mouse and <b>hold the button</b> to draw. The arrow flies at full draw, and keeps firing while you hold. Let go early for a quick, weak shot. <b>Dodge</b> with Space, Shift or right click: nothing can hurt you mid-dodge. <b>1 to 4</b> pick a card. <b>P</b> or Esc pauses, <b>M</b> mutes, <b>R</b> restarts from the results.</p><p><b>On a phone,</b> drag anywhere on the left half to move and on the right half to aim and shoot. With auto-aim on, you shoot the nearest target whenever your right thumb is up.</p>
+  <h3>How upgrades fit together</h3><p><b>Shards</b> are arrows made by an effect instead of your bow. A shard keeps everything your arrows have, deals ${SHARD_BASE * 100}% of your arrow damage and flies ${SHARD_RANGE * 100}% as far. A shard can make shards of its own, weaker again. Those cannot make more.</p><p><b>Bonuses add up.</b> Plain damage bonuses add together. Bonuses with a condition ("while", "above", "after") add together separately. Then the two totals multiply, so having some of each is strongest.</p><p><b>When an arrow stops,</b> it first turns back if it can, then bursts, then leaves fire, then circles you or sticks in the ground.</p><p><b>If you have over 110 arrows in the air,</b> new ones fold into the next arrow and make it bigger and stronger.</p><p><b>Every fifth level</b> offers only rare and epic cards, and choosing one gives you another reroll.</p>
+  <h3>Arena</h3><p>Archers deal ${Math.round(PVP * 100)}% damage to each other, and recover if nobody hurts them for ${REST.after} seconds. A defeated archer drops a quiver. It heals you, and adds one of their cards to your next choice as a fourth option.</p><h3>Siege</h3><p>Progress is saved after each wave. Wicker Shields stop arrows from the front unless they pierce. Lanterns hurt their own side when they burst.</p>${back}</div>`); }
+function codex() { const un = unlockedKeys(); show('dim', `<div class="panel"><h2>All upgrades</h2>${Object.entries(THEMES).map(([t, T]) => `<h3 style="color:${T.color}">${T.name}</h3><div class="list">${CARDS.filter((c) => c.theme === t).map((c) => `<div class="it ${c.lock && !un.has(c.lock) ? 'off' : ''}">${iconSvg(c.id)}<div><b>${c.name}</b> <span class="dim">${RARITY[c.rar].name.toLowerCase()}${c.max > 1 ? `, up to ${c.max}` : ''}${c.lock && !un.has(c.lock) ? ', locked' : ''}</span><br>${c.text} <span class="dim">${c.more}</span></div></div>`).join('')}</div>`).join('')}${back}</div>`); }
+function feats() { show('dim', `<div class="panel"><h2>Feats</h2><p class="dim">Feats unlock new bows, cards, a map and cloaks. None of them make you stronger outright.</p><div class="list">${FEATS.map((f) => `<div class="it ${save.feats[f.id] ? 'done' : ''}"><div><b>${f.name}</b><br>${f.text}<br><span class="dim">${save.feats[f.id] ? 'Unlocked' : 'Unlocks'} ${f.gives}</span></div></div>`).join('')}</div>${back}</div>`); }
+function settings() { const s = save.set, c = (k, t) => `<label class="opt">${t}<input type="checkbox" data-set="${k}" ${s[k] ? 'checked' : ''}></label>`; show('dim', `<div class="panel" style="max-width:480px"><h2>Settings</h2>${c('mute', 'Mute all sound')}<label class="opt">Volume<input type="range" min="0" max="1" step="0.05" value="${s.vol}" data-set="vol"></label>${c('auto', 'Auto-aim and shoot at the nearest target')}${c('nums', 'Show damage numbers')}${c('shake', 'Screen shake')}<div class="row" style="margin-top:14px"><button class="on" data-a="back">Back</button><button data-a="wipe">Erase all progress</button></div></div>`); }
+function pause() { if (state !== 'play') return; state = 'pause'; keys.clear(); mouse.down = false; st.l = st.r = null; drawSticks(); quiet(true); pausePanel(); }
+function pausePanel() { show('dim', `<div class="panel"><h2>Paused</h2><div class="row"><button class="go" data-a="resumeplay">Resume</button><button data-a="set">Settings</button><button data-a="help">How to play</button><button data-a="again">Restart</button><button data-a="menu">Quit to menu</button></div>${w.mode === 'siege' && save.siegeRun ? `<p class="small dim">Quitting keeps your progress up to the end of wave ${save.siegeRun.wave}.</p>` : ''}<h3>Your build</h3>${buildList(me)}</div>`); }
+function resume() { if (state !== 'pause') return; hide(); state = 'play'; lastT = performance.now(); acc = 0; quiet(false); }
+let wipeArm = false;
+ov.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return; unlockAudio(); const d = b.dataset; if (d.card) return choose(d.card);
+  play('click', 0.4);
+  if (d.mode) save.mode = d.mode; else if (d.diff) save.diff = d.diff; else if (d.map) save.map = d.map; else if (d.bow) save.bow = d.bow; else if (d.cloak) save.cloak = +d.cloak;
+  else {
+    const sub = (f) => { backTo = state; f(); };
+    switch (d.a) {
+      case 'play': case 'again': quiet(false); return start(d.a === 'again' && w ? { mode: w.mode, diff: w.diff, map: w.map.id } : {});
+      case 'resume': { const r = save.siegeRun; save.bow = r.bow; return start({ mode: 'siege', map: r.map, diff: r.diff, resume: r }); }
+      case 'endless': hide(); w.over = false; w.endless = true; w.won = false; w.gap = 2; state = 'play'; lastT = performance.now(); acc = 0; return toast('No more days off', 'The waves keep growing.', 3);
+      case 'menu': quiet(false); if (state === 'pause' && w.mode === 'arena') save.runs++; w = null; me = null; store(); return menu();
+      case 'resumeplay': return resume(); case 'reroll': return reroll(); case 'help': return sub(help); case 'codex': return sub(codex); case 'feats': return sub(feats); case 'set': wipeArm = false; return sub(settings);
+      case 'back': store(); return backTo === 'pause' ? pausePanel() : menu();
+      case 'wipe': if (!wipeArm) { wipeArm = true; b.textContent = 'Tap again to erase everything'; return; } wipe(); return menu();
+      case 'reload': return location.reload();
+    }
+    return;
+  }
+  const top = ov.scrollTop; store(); menu(); ov.scrollTop = top;
+});
+ov.addEventListener('input', (e) => { const k = e.target.dataset.set; if (!k) return; save.set[k] = e.target.type === 'checkbox' ? e.target.checked : +e.target.value; setVolume(); setMuteIcon(); store(); });
+
+// ------------------------------------------------------------------ input
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; unlockAudio();
+  if (k === 'KeyM') { toggleMute(); return; }
+  if (state === 'draft') { const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(k); if (i >= 0 && offer[i]) choose(offer[i]); if (k === 'KeyR' && !e.repeat) reroll(); return; }
+  if (k === 'KeyP' || k === 'Escape') { if (state === 'play') pause(); else if (state === 'pause') resume(); return; }
+  if (state === 'end' && k === 'KeyR') return start({ mode: w.mode, diff: w.diff, map: w.map.id });
+  if (state !== 'play') return;
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
+  if (!e.repeat && (k === 'Space' || k === 'ShiftLeft' || k === 'ShiftRight')) dashQ = true; keys.add(k);
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => { keys.clear(); mouse.down = false; });
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+cv.addEventListener('pointerdown', (e) => {
+  unlockAudio(); if (state !== 'play') return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch {}
+  if (e.pointerType === 'mouse') { setTouch(false); mouse.x = e.clientX; mouse.y = e.clientY; if (e.button === 0) mouse.down = true; if (e.button === 2) dashQ = true; return; }
+  setTouch(true); const s = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }; if (e.clientX < innerWidth / 2) { if (!st.l) st.l = s; } else if (!st.r) st.r = s; drawSticks();
+});
+cv.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; return; }
+  for (const s of [st.l, st.r]) if (s && s.id === e.pointerId) { s.x = e.clientX; s.y = e.clientY; const dx = s.x - s.x0, dy = s.y - s.y0, d = Math.hypot(dx, dy); if (d > 62) { s.x0 = s.x - (dx / d) * 62; s.y0 = s.y - (dy / d) * 62; } } drawSticks();
+});
+const up = (e) => { if (e.pointerType === 'mouse') { if (e.button !== 2) mouse.down = false; return; } if (st.l?.id === e.pointerId) st.l = null; if (st.r?.id === e.pointerId) st.r = null; drawSticks(); };
+addEventListener('pointerup', up); addEventListener('pointercancel', up);
+$('#bDash').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); dashQ = true; });
+$('#bPause').addEventListener('click', () => { unlockAudio(); pause(); }); $('#bMute').addEventListener('click', () => { unlockAudio(); toggleMute(); $('#bMute').blur(); });
+function setTouch(t) { if (touch !== t) { touch = t; $('#bDash').hidden = !t; } }
+function drawSticks() { for (const [k, el] of [['l', $('#s1')], ['r', $('#s2')]]) { const s = st[k]; if (!s) { el.style.display = 'none'; continue; } el.style.cssText = `display:block;left:${s.x0}px;top:${s.y0}px`; el.firstChild.style.transform = `translate(${s.x - s.x0}px,${s.y - s.y0}px)`; } }
+function toggleMute() { save.set.mute = !save.set.mute; setVolume(); setMuteIcon(); store(); }
+function setMuteIcon() { $('#bMute').innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M4 9v6h4l5 4V5L8 9z"/>${save.set.mute ? '<path d="M17 9l5 6M22 9l-5 6"/>' : '<path d="M17 9a4 4 0 0 1 0 6M19.500 6.500a8 8 0 0 1 0 11"/>'}</svg>`; $('#bMute').setAttribute('aria-label', save.set.mute ? 'Unmute' : 'Mute'); }
+let autoT = null;
+function readInput() {
+  const i = me.in; let x = 0, y = 0; if (keys.has('KeyW') || keys.has('ArrowUp')) y--; if (keys.has('KeyS') || keys.has('ArrowDown')) y++; if (keys.has('KeyA') || keys.has('ArrowLeft')) x--; if (keys.has('KeyD') || keys.has('ArrowRight')) x++;
+  if (st.l) { const dx = st.l.x - st.l.x0, dy = st.l.y - st.l.y0, d = Math.hypot(dx, dy); if (d > 8) { const k = Math.min(1, d / 42); x = (dx / d) * k; y = (dy / d) * k; } }
+  i.mx = x; i.my = y; i.fire = false; const dx = st.r ? st.r.x - st.r.x0 : 0, dy = st.r ? st.r.y - st.r.y0 : 0;
+  if (st.r && Math.hypot(dx, dy) > 12) { i.ang = Math.atan2(dy, dx); i.fire = true; }
+  else if (!touch && (mouse.down || !save.set.auto)) { const sx = innerWidth / 2 + (me.x - cam.x) * cam.s, sy = innerHeight / 2 + (me.y - cam.y) * cam.s; i.ang = Math.atan2(mouse.y - sy, mouse.x - sx); i.fire = mouse.down; }
+  else if (save.set.auto) {
+    if (w.tick % 8 === 0) { autoT = null; let bd = 1e9; for (const u of w.units) { if (!u.alive || u.team === me.team || u.hidden > 0) continue; const d = Math.hypot(u.x - me.x, u.y - me.y) - (u.kind === 'dummy' ? 0 : 120); if (d < bd && d < me.s.range * 0.95 && (me.c.ghost || !blocked(w, me.x, me.y, u.x, u.y, 1))) { bd = d; autoT = u; } } }
+    if (autoT && autoT.alive) { const d = Math.hypot(autoT.x - me.x, autoT.y - me.y) / me.s.speed; i.ang = Math.atan2(autoT.y + ((autoT.y - autoT.py) / DT) * d - me.y, autoT.x + ((autoT.x - autoT.px) / DT) * d - me.x); i.fire = true; } else if (x || y) i.ang = Math.atan2(y, x);
+  }
+  if (dashQ) { i.dash = true; dashQ = false; }
+}
+
+// ------------------------------------------------------------------ events from the rules
+const feed = []; let toastT = 0; const toastQ = [];
+function toast(a, b = '', t = 2.2) { if (toastT > 0.6 && toastQ.length < 2) { toastQ.push([a, b, t]); return; } $('#toast').innerHTML = `${a}${b ? `<small>${b}</small>` : ''}`; $('#toast').classList.add('show'); toastT = t; }
+const say = (s) => { feed.unshift(s); feed.length = Math.min(4, feed.length); $('#feed').innerHTML = feed.map((f) => `<div>${f}</div>`).join(''); };
+function drain() {
+  let shots = 0;
+  for (const e of w.ev) {
+    const x = e.x ?? e.a?.x ?? e.u?.x, y = e.y ?? e.a?.y ?? e.u?.y, vis = x === undefined || inView(x, y), mine = e.a === me || e.own === me || e.by === me, pan = x === undefined ? 0 : (x - cam.x) / viewSize().w; if (!vis && !['die', 'wave', 'clear', 'level', 'quiver'].includes(e.t)) continue;
+    switch (e.t) {
+      case 'shot': if (mine) { play('shot', 0.5 * e.power + 0.1, 1, 0.05); cam.shake += 0.8; } else if (shots++ < 3) play('shot', 0.13, 0.9, 0.09, pan); break;
+      case 'stand': case 'echo': play('shot', 0.16, 1.25, 0.08, pan); break;
+      case 'mobshot': play('shot', 0.2, 0.75, 0.08, pan); break;
+      case 'hit': { const toMe = e.u === me; if (toMe && e.kind !== 'fire') { play('hurt', 0.75, 1, 0.08); cam.shake += Math.min(9, 3 + e.d * 0.12); puff(x, y, 6, '#e0484e', 160); } else if (mine && e.kind !== 'fire') { play(e.crit ? 'crit' : 'hit', e.crit ? 0.5 : 0.36, 1, 0.04, pan); puff(x, y, e.crit ? 7 : 3, e.u.kind === 'archer' ? '#d85a5a' : '#dcb566', 130, 0.35); }
+        if (save.set.nums && (mine || toMe) && (e.d >= 1 || !toMe)) numFx(e.u, e.d, e.crit, !toMe); break; }
+      case 'die': if (e.u.kind === 'archer') { if (vis) { puff(x, y, 22, '#c23a46', 230, 0.8, 4); play('down', 0.6, 1, 0.05, pan); } if (w.mode === 'arena') { const by = e.by === me ? '<b>You</b>' : e.by ? esc(e.by.name) : 'The storm'; say(`${by} defeated ${e.u === me ? '<b>you</b>' : esc(e.u.name)}`); if (e.by === me) toast(`${esc(e.u.name)} is down`, 'They dropped a quiver. Grab it for a taste of their build.', 2); } if (e.u === me) cam.shake += 14; } else if (vis) { puff(x, y, e.u.boss ? 60 : 10, e.u.mob === 'crow' ? '#4a3a5c' : '#d8ac58', e.u.boss ? 340 : 170, e.u.boss ? 1.2 : 0.5, 3.4); if (mine) play('down', e.u.boss ? 0.9 : 0.24, e.u.boss ? 0.7 : 1.3, 0.05, pan); if (e.u.boss) { cam.shake += 14; ringFx(x, y, 240, '#ffd98c', 0.7, 0.3); } } break;
+      case 'end': if (e.why === 'wall') puff(x, y, 2, '#b08a66', 70, 0.25, 2); break;
+      case 'bounce': puff(x, y, 2, '#ffe0a0', 90, 0.2, 2); break;
+      case 'block': puff(x, y, 4, '#c08c4c', 110, 0.3); play('hit', 0.3, 1.5, 0.06, pan); break;
+      case 'blast': ringFx(x, y, e.r, e.own?.team === 0 ? '#ff5a44' : '#ffab5c', 0.28, 0.28); play('blast', 0.3, 1.2, 0.07, pan); break;
+      case 'bolt': zapFx(e); play('bolt', 0.28, 1, 0.06, pan); break;
+      case 'freeze': play('ice', 0.35, 1, 0.08, pan); puff(x, y, 6, '#bfe6ff', 110); break;
+      case 'snap': ringFx(x, y, e.r, '#a8dcff', 0.35, 0.22); play('ice', 0.45, 0.8); break;
+      case 'shell': ringFx(x, y, 170, '#a8dcff', 0.35, 0.2); play('ice', 0.5, 0.7); break;
+      case 'flash': ringFx(x, y, 46, '#ffd07a', 0.25, 0.6); play('blast', 0.32, 1.7, 0.06, pan); break;
+      case 'wildfire': ringFx(x, y, e.r, '#ff7a3a', 0.35, 0.12); break;
+      case 'ring': ringFx(x, y, e.r, '#f0c659', 0.4, 0.06); break;
+      case 'dash': puff(x, y, 6, '#b59a90', 100, 0.35); if (mine) play('dash', 0.5); break;
+      case 'close': if (mine) { ringFx(x, y, 40, '#fff0c8', 0.25, 0.3); play('ice', 0.25, 1.4); } break;
+      case 'level': if (mine) ringFx(x, y, 90, '#f0c674', 0.5, 0.25); break;
+      case 'quiver': if (mine) { play('pick', 0.5); if (e.card) toast('Spoils', `${CARD[e.card].name} joins your next choice.`, 2.2); } break;
+      case 'breath': ringFx(x, y, 150, '#ffd9a0', 0.6, 0.4); if (mine) toast('One more breath', '', 1.6); break;
+      case 'wave': play('horn', e.boss ? 0.6 : 0.26, e.boss ? 0.8 : 1.25); toast(`Wave ${e.n}`, e.boss ? w.boss?.name || '' : '', e.boss ? 2.6 : 1.6); break;
+      case 'clear': checkpoint(); play('pick', 0.4); break;
+    }
+  }
+  w.ev.length = 0;
+}
+
+// ------------------------------------------------------------------ hud
+let hudT = 0; const last = {}; const set = (el, k, v) => { if (last[k] !== v) { last[k] = v; $(el).innerHTML = v; } };
+function refreshBuild() { const ids = [...new Set(me.order)]; $('#build').innerHTML = ids.map((id) => `<div class="chip" title="${CARD[id].name}">${iconSvg(id, 24)}${me.c[id] > 1 ? `<em>${me.c[id]}</em>` : ''}</div>`).join(''); }
+function hudTick(dt) {
+  if (toastT > 0 && (toastT -= dt) <= 0) { $('#toast').classList.remove('show'); if (toastQ.length) toast(...toastQ.shift()); }
+  if ((hudT -= dt) > 0) return; hudT = 0.1;
+  $('.hp b').style.transform = `scaleX(${Math.max(0, me.hp / me.maxHp)})`; set('.hp span', 'hp', `${Math.ceil(me.hp)} / ${me.maxHp}`); $('.xp b').style.transform = `scaleX(${Math.min(1, me.xp / need(me.lvl))})`; set('.xp span', 'xp', `Level ${me.lvl}`); $('#bDash').classList.toggle('wait', me.dashes < 1);
+  const boss = w.boss; $('#boss').hidden = !(boss && boss.alive); if (boss && boss.alive) { set('#boss span', 'bn', boss.name); $('#boss b').style.width = `${(100 * boss.hp) / boss.maxHp}%`; }
+  if (w.mode === 'arena') {
+    const live = w.archers.filter((a) => a.alive), out = Math.hypot(me.x - w.storm.x, me.y - w.storm.y) > w.storm.r; set('#goal', 'goal', `${live.length} archers left<small>${out ? '<b style="color:#ff8a7a">Get back inside the ring</b>' : stormTarget(w.t + 1) < 1 ? 'The storm is closing' : `Storm starts in ${Math.ceil(40 - w.t)} s`}</small>`);
+    const L = live.slice().sort((a, b) => b.lvl - a.lvl || b.kills - a.kills), k = L.indexOf(me), rows = L.slice(0, 5); if (k >= 5) rows[4] = me; set('#lead', 'lead', rows.map((a) => `<li class="${a === me ? 'me' : ''}"><span>${L.indexOf(a) + 1}. ${esc(a.name)}</span><span>Lv ${a.lvl}</span></li>`).join(''));
+  } else { let n = w.queue.length; for (const u of w.units) if (u.kind === 'mob' && u.alive) n++; set('#goal', 'goal', `Wave ${Math.max(1, w.wave)}${w.wave <= LAST_WAVE ? ` of ${LAST_WAVE}` : ''}<small>${w.gap > 0 ? 'Next wave coming' : `${n} left`}</small>`); }
+  $('#lead').style.display = w.mode === 'arena' ? '' : 'none';
+}
+
+// ------------------------------------------------------------------ loop
+function tickGame() { readInput(); step(w); drain(); }
+function frame(now) {
+  requestAnimationFrame(frame); if (lost || document.hidden) return;
+  if (now - lastT < 1000 / 66) return; // draw at most about 62 times a second, even on fast monitors
+  const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now; if (!w) { idle(dt); return; }
+  if (state === 'play') {
+    acc += dt; let n = 0; while (acc >= DT && n < 5 && state === 'play') { acc -= DT; n++; tickGame(); if (!me.alive || w.over) break; if (me.pending > 0) { openDraft(); break; } } if (n >= 5) acc = 0;
+    if ((!me.alive || w.over) && state === 'play') { state = 'dying'; endT = w.won || me.alive ? 1.1 : 1.3; }
+    hudTick(dt);
+  } else if (state === 'dying') { endT -= dt; if (!w.over && !me.alive) { step(w); drain(); } if (endT <= 0) finish(); }
+  const zoomLook = !touch && state === 'play'; draw(w, me, state === 'play' ? Math.min(1, acc / DT) : 1, state === 'play' || state === 'dying' || state === 'end' ? dt : 0, { snap, look: false, aimLine: zoomLook || (touch && !!st.r), mapBottom: touch ? (innerHeight < 500 ? 12 : 14) : 14 }); snap = false;
+}
+// The menu shows a real bot match behind it.
+let demo = null, demoMe = null;
+function idle(dt) {
+  if (!demo || demo.over || !demoMe.alive) { demo = createWorld({ mode: 'siege', diff: 'easy', map: 'stones', seed: (Math.random() * 1e9) | 0, archers: [{ bot: true, skill: 'hard', style: 'combo', cloak: 0, build: ['twin', 'split', 'burn', 'quick'] }] }); demoMe = demo.archers[0]; resetFx(); snap = true; }
+  step(demo); draw(demo, demoMe, 1, dt, { snap }); snap = false;
+}
+addEventListener('resize', () => { resize(); snap = true; }); addEventListener('orientationchange', () => setTimeout(() => { resize(); snap = true; }, 200));
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (state === 'play') pause(); quiet(true); } else { lastT = performance.now(); if (state !== 'pause') quiet(false); } });
+cv.addEventListener('contextlost', (e) => { e.preventDefault(); lost = true; if (state === 'play') pause(); show('dim', '<div class="panel" style="max-width:420px"><h2>The picture was lost</h2><p>Your graphics card dropped the game. Siege progress up to your last wave is saved.</p><button class="go" data-a="reload">Reload</button></div>'); });
+cv.addEventListener('contextrestored', () => { lost = false; resize(); snap = true; lastT = performance.now(); if (state === 'pause') pausePanel(); else if (state === 'menu') menu(); else if (state === 'draft') paintDraft(); else hide(); });
+
+// Test hook: used by the browser checks, does nothing by itself.
+window.__storm = { get w() { return w; }, get me() { return me; }, get state() { return state; }, get offer() { return offer; }, get save() { return save; }, start, choose, CARDS, giveCard: (id) => { giveCard(w, me, id); refreshBuild(); },
+  bot(on = true, skill = 'hard') { me.bot = on; me.skill = skill; }, run(sec, pick = 0) { const end = w.t + sec; while (w.t < end && me.alive && !w.over) { if (!me.bot) readInput(); step(w); drain(); if (me.pending > 0) { me.pending && openDraft(); if (offer) { const id = offer[pick % offer.length]; offerAt = 0; choose(id); } } } return { t: w.t, alive: me.alive, over: w.over, lvl: me.lvl, wave: w.wave }; } };
+setMuteIcon(); menu(); requestAnimationFrame(frame);

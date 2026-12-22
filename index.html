@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Arrow Storm</title>
+<meta name="description" content="Top-down archery where every level offers three upgrades and they all combine. Outlast 23 rival archers or hold off a straw army.">
+<meta name="theme-color" content="#1a0b0f">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css">
+</head><body>
+<canvas id="c" aria-label="Game"></canvas>
+<div id="hud" hidden>
+  <div id="top"><div id="goal"></div><div id="boss" hidden><span></span><i><b></b></i></div></div>
+  <div id="btns"><button id="bMute" aria-label="Mute"></button><button id="bPause" aria-label="Pause">❚❚</button></div>
+  <ol id="lead"></ol><div id="feed"></div>
+  <div id="build"></div>
+  <div id="vit"><div class="bar hp"><b></b><span></span></div><div class="bar xp"><b></b><span></span></div></div>
+  <button id="bDash" hidden aria-label="Dodge"><span>Dodge</span></button>
+  <div id="toast" role="status"></div>
+  <div class="stick" id="s1"><i></i></div><div class="stick" id="s2"><i></i></div>
+</div>
+<div id="ov"></div>
+<script type="module" src="src/ui/main.js"></script>
+<noscript>Arrow Storm needs JavaScript.</noscript>
+</body></html>

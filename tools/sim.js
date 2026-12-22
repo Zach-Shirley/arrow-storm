@@ -5,7 +5,7 @@ import { createWorld, step } from '../src/rules/world.js';
 import { CARDS } from '../src/rules/cards.js';
 import { LAST_WAVE } from '../src/rules/siege.js';
 const A = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean).map((x) => { const [k, ...v] = x.trim().split(' '); return [k, v.join(' ')]; }));
-try { os.setPriority(10); } catch {}
+if ('low' in A) try { os.setPriority(10); } catch {} // below normal: polite, but crawls on a busy PC
 const mode = A.mode || 'siege', n = +(A.n || 50), seed0 = +(A.seed || 1), styles = (A.styles || 'random').split(','), skill = A.skill || 'hard', diff = A.diff || 'medium', maxSec = +(A.sec || 55);
 const maps = (A.maps || 'field,stones,mill').split(',');
 const R = { mode, skill, diff, runs: 0, rounds: 0, cards: {}, pairs: {}, styles: {}, best: [], bows: {}, time: 0, perf: { drops: 0, merged: 0, maxArrows: 0 }, stuck: 0, waves: {} };
