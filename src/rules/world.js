@@ -506,6 +506,7 @@ function situational(a, u, ar) {
   if (c.close && a.closeT > 0) k += c.close * val('close').dmg;
   if (ar) {
     if (c.long) k += c.long * val('long').dmg * clamp((ar.age * ar.sp) / a.s.range, 0, 1);
+    if (c.stormbow && !ar.gen) k += val('stormbow').near * clamp(1 - (ar.age * ar.sp) / a.s.range, 0, 1);
     if (c.ghost && ar.passed) k += val('ghost').dmg;
     if (c.vanish && ar.unseen) k += c.vanish * val('vanish').dmg;
   }

@@ -65,7 +65,7 @@ function decide(w, a, k, b) {
   if (t) {
     const dx = t.x - a.x, dy = t.y - a.y, d = Math.hypot(dx, dy) || 1, nx = dx / d, ny = dy / d;
     b.fire = d < range + t.r && (a.c.ghost || a.s.bounce > 1 || !blocked(w, a.x, a.y, t.x, t.y, 2) || d < 90);
-    const dummy = t.kind === 'dummy', want = dummy ? 170 : Math.min(420, range * 0.68), flee = !dummy && hpf < k.retreat;
+    const dummy = t.kind === 'dummy', want = dummy || a.s.scatter ? 170 : Math.min(420, range * 0.68), flee = !dummy && hpf < k.retreat;
     const f = flee ? -1 : clamp((d - want) / 90, -1, 1);
     mx = nx * f - ny * b.dir * (dummy ? 0.35 : 0.85); my = ny * f + nx * b.dir * (dummy ? 0.35 : 0.85);
     if (!b.fire && !flee && d > 60) { mx = nx - ny * b.dir * 0.5; my = ny + nx * b.dir * 0.5; }
