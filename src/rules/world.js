@@ -574,6 +574,7 @@ export function hurt(w, u, d, by, kind, gen = 0, crit = false) {
     return 0;
   }
   if (u.kind === 'archer' && by && by.kind === 'archer') d *= w.pvp;
+  if (u.c && u.c.stand && u.still > val('stand').wait && kind !== 'storm') d *= 1 - val('stand').guard;
   const real = Math.min(d, u.hp); u.hp -= d; u.flash = 0.09; u.lastBy = by || u.lastBy;
   if (u.kind === 'archer') { u.taken += real; u.hurtT = 0; }
   if (by && by.kind === 'archer') { by.dealt += real; by.by[kind] = (by.by[kind] || 0) + real; if (d > by.best) by.best = d; }
