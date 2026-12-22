@@ -1,0 +1,13 @@
+{
+  "name": "arrow-storm",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Top-down archer action game about stacking upgrades.",
+  "scripts": {
+    "start": "node tools/serve.js",
+    "test": "node --test tests/*.test.js",
+    "sim": "node tools/sim.js",
+    "stress": "node tools/stress.js"
+  }
+}
