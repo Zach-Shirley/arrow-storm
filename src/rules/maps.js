@@ -1,9 +1,9 @@
 import { makeRng } from './rng.js';
 // Obstacles are circles {x,y,r} or boxes {x,y,hw,hh}. Coordinates start at the arena's top left.
 export const MAPS = {
-  field: { name: 'Harvest Field', blurb: 'Hay bales and open ground.', tint: ['#2b1517', '#381b1b'] },
-  stones: { name: 'Standing Stones', blurb: 'Rings of round stones. Good for bounces.', tint: ['#1f1720', '#2b1f2a'] },
-  mill: { name: 'Broken Mill', blurb: 'Ruined walls, short sight lines and doorways.', tint: ['#2a1a14', '#35211a'], lock: 'mill' },
+  field: { name: 'Harvest Field', blurb: 'Hay bales and open ground.', tint: ['#3a1d1c', '#4d2823'] },
+  stones: { name: 'Standing Stones', blurb: 'Rings of round stones. Good for bounces.', tint: ['#2c2230', '#3d2f3f'] },
+  mill: { name: 'Broken Mill', blurb: 'Ruined walls, short sight lines and doorways.', tint: ['#38241b', '#4a3126'], lock: 'mill' },
 };
 export function buildMap(id, mode) {
   const arena = mode === 'arena';
