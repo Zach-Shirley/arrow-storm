@@ -33,7 +33,7 @@ function start(o = {}) {
   toastQ.length = 0; toastT = 0; offer = null; state = 'play'; acc = 0; endT = 0; snap = true; mouse.down = false; dashQ = false; st.l = st.r = null; keys.clear(); hide(); hud.hidden = false; $('#bDash').hidden = !touch; feed.length = 0; $('#feed').innerHTML = ''; refreshBuild(); setMuteIcon();
   toast(mode === 'arena' ? 'Outlast 23 archers' : cp ? `Back to wave ${cp.wave + 1}` : 'Hold the field', mode === 'arena' ? 'Shoot straw targets to level up. Stay inside the red ring.' : touch ? 'Left thumb moves. Right thumb aims.' : 'Hold the mouse to draw and shoot. Space to dodge.', 3.4);
 }
-function checkpoint() { save.siegeRun = { wave: w.wave, order: me.order, lvl: me.lvl, xp: me.xp, rerolls: me.rerolls, hp: me.hp, breath: me.breath, by: me.by, t: w.t, map: w.map.id, diff: w.diff, bow: me.bow, st: { pending: me.pending, kills: me.kills, straw: me.straw, dealt: me.dealt, best: me.best } }; store(); }
+function checkpoint() { save.siegeRun = { wave: w.wave, order: [...me.order], lvl: me.lvl, xp: me.xp, rerolls: me.rerolls, hp: me.hp, breath: me.breath, by: { ...me.by }, t: w.t, map: w.map.id, diff: w.diff, bow: me.bow, st: { pending: me.pending, kills: me.kills, straw: me.straw, dealt: me.dealt, best: me.best } }; store(); }
 function result() {
   const themes = {}; for (const id of me.order) themes[CARD[id].theme] = (themes[CARD[id].theme] || 0) + 1;
   const cleared = w.mode === 'siege' ? (w.won && !w.endless ? LAST_WAVE : Math.max(startWave, w.waveLog.length ? w.waveLog[w.waveLog.length - 1].n : 0)) : 0;
