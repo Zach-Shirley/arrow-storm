@@ -1,4 +1,6 @@
-# Balance results
+# Balance results for version 1
+
+The cards, weapons and enemies were rebuilt after this. For the current game see [version 2](version-2.md).
 
 Everything here comes from bots playing the real rules at full speed. No people were measured. A bot dodges and aims in one fixed way, so treat these as a guide to which cards are far out, not as a prediction of how you will do.
 
