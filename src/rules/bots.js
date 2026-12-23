@@ -10,13 +10,13 @@ export const SKILLS = {
 };
 // Known-good directions. Combo drafters lean towards whichever one their cards already suit.
 export const PLANS = {
-  'No plan (random)': '', 'Splinter storm': 'family.shatterbow.split.swarm.sharp.twin.echo.dandelion.kindling.quick.circle', 'Firestorm': 'flame.burn.flash.blast.scorch.wildfire.bellows.twin.quick.echo', 'Lightning web': 'overload.spark.conduct.thunder.eye.quick.twin.warm.split', 'One big arrow': 'single.siege.pierce.ret.heavy.crit.critd.broad.glass.fresh.long',
-  'Boomerang ring': 'orbit.ret.pierce.twin.undertow.quick.broad.tail.echo.leech', 'Deep winter': 'stand.freeze.chill.brittle.shatter.shell.quick.twin.sharp.snap', 'Dodge dancer': 'recall.double.wind.boots.step.fan.close.blade.vanish.snap.sharp', 'Blood pact': 'giant.price.leech.rage.herb.hide.bramble.glass.breath', 'Wall bouncer': 'kindling.bounce.homing.side.rear.twin.quick.sharp.swarm.split', 'Bow stands': 'sentry.twin.split.homing.echo.quick.crit.fork.skip',
+  'No plan (random)': '', 'Splinter storm': 'family.shatterbow.split.swarm.sharp.twin.echo.pod.kindling.quick.circle.heavy', 'Firestorm': 'flame.burn.flash.blast.scorch.wildfire.twin.heavy.quick.echo.core', 'Lightning web': 'overload.spark.conduct.thunder.stun.quick.twin.heavy.crit.split', 'One big shot': 'single.siege.pierce.ret.heavy.crit.critd.broad.glass.focus.core.long',
+  'Boomerang ring': 'orbit.ret.pierce.twin.undertow.heavy.quick.broad.tail.echo.leech', 'Deep winter': 'stand.freeze.chill.brittle.shatter.heavy.quick.twin.shell.snap', 'Dodge dancer': 'recall.double.wind.boots.step.close.blade.vanish.snap.critd.heavy', 'Blood pact': 'giant.price.leech.rage.herb.hide.bramble.glass.breath.heavy', 'Wall bouncer': 'kindling.bounce.homing.side.twin.heavy.quick.sharp.swarm.split', 'Helpers': 'sentry.hawk.wand.ray.thunder.rain.heavy.trap.crit.twin.quick', 'Close and tough': 'wave.giant.leech.parry.hide.herb.heavy.quick.side.blast.bramble',
 };
 // Greedy drafters like plain, immediate power. Hand-written, deliberately naive.
-const GREEDY = { heavy: 9, quick: 9, glass: 9, twin: 8, siege: 12, giant: 12, single: 10, crit: 8, stormbow: 10, broad: 6, pierce: 6, hide: 6, tail: 6, fresh: 5, finish: 5, echo: 9, sentry: 9, orbit: 8, price: 8 };
+const GREEDY = { heavy: 9, quick: 9, glass: 8, twin: 9, siege: 12, giant: 12, single: 10, crit: 8, stormbow: 10, broad: 6, pierce: 6, hide: 6, tail: 6, echo: 9, sentry: 9, orbit: 8, price: 8, focus: 9, core: 8, wave: 9, prism: 8, wand: 7, ray: 7, hawk: 7, blast: 8, burn: 7 };
 
-const PLAN_LISTS = Object.entries(PLANS).filter(([k, v]) => v && !/winter|Dodge/.test(k)).map(([, v]) => v.split('.'));
+const PLAN_LISTS = Object.entries(PLANS).filter(([k, v]) => v && !/winter|Dodge|tough/.test(k)).map(([, v]) => v.split('.'));
 function planScore(a, id) { // how well a card fits the plan this build is closest to
   let best = 0;
   for (const p of PLAN_LISTS) { const at = p.indexOf(id); if (at < 0) continue; let own = 0; for (const q of p) own += Math.min(2, a.c[q] || 0); best = Math.max(best, (1 + own) * (1.3 - at / p.length)); }
@@ -51,7 +51,7 @@ export function thinkBot(w, a) {
   b.err += (b.errG - b.err) * 0.06;
   const t = b.tgt;
   if (t && t.alive) {
-    const d = Math.hypot(t.x - a.x, t.y - a.y), tt = (d / a.s.speed) * k.lead, vx = (t.x - t.px) / DT, vy = (t.y - t.py) / DT;
+    const d = Math.hypot(t.x - a.x, t.y - a.y), tt = a.s.type === 'beam' || a.s.type === 'glaive' ? 0 : (d / a.s.speed) * k.lead, vx = (t.x - t.px) / DT, vy = (t.y - t.py) / DT;
     const lim = t.dashT > 0 ? 0 : 1;
     b.wantAng = Math.atan2(t.y + vy * tt * lim - a.y, t.x + vx * tt * lim - a.x) + b.err;
   } else if (i.mx || i.my) b.wantAng = Math.atan2(i.my, i.mx);
@@ -75,17 +75,17 @@ function decide(w, a, k, b) {
     if (isDummy) { if (s > ps) { ps = s; prey = u; } } else { if (s > fs) { fs = s; foe = u; } if (d < 300) { const f = (300 - d) / 300 * (u.boss ? 2.5 : 1); crowd += f; cx -= (dx / d) * f; cy -= (dy / d) * f; } }
   }
   if (spot) { const s = 1.2 - Math.hypot(spot.x - a.x, spot.y - a.y) / 100 + (1 - spot.hp / spot.maxHp) * 2.5; if (s > fs) { fs = s; foe = spot; } }
-  const range = Math.min(a.s.range * (a.s.ret ? 0.9 : 0.95), k.see), t = foe && (!prey || !arena || fs > ps - (a.lvl < 5 ? 0.5 : 2.4) || Math.hypot(foe.x - a.x, foe.y - a.y) < (a.lvl < 5 ? 300 : 420)) ? foe : prey || foe;
+  const type = a.s.type, range = Math.min(a.s.range * (a.s.ret ? 0.9 : 0.95), k.see), t = foe && (!prey || !arena || fs > ps - (a.lvl < 5 ? 0.5 : 2.4) || Math.hypot(foe.x - a.x, foe.y - a.y) < (a.lvl < 5 ? 300 : 420)) ? foe : prey || foe;
   b.tgt = t; b.fire = false;
   let mx = 0, my = 0;
   if (t) {
     const dx = t.x - a.x, dy = t.y - a.y, d = Math.hypot(dx, dy) || 1, nx = dx / d, ny = dy / d;
-    b.fire = d < range + t.r && (a.c.ghost || a.s.bounce > 1 || !blocked(w, a.x, a.y, t.x, t.y, 2) || d < 90);
-    const dummy = t.kind === 'dummy', want = dummy || a.s.scatter ? 170 : Math.min(420, range * 0.68), flee = !dummy && hpf < k.retreat;
+    b.fire = d < range + t.r && (a.c.ghost || a.s.bounce > 1 || type === 'glaive' || !blocked(w, a.x, a.y, t.x, t.y, 2) || d < 90);
+    const dummy = t.kind === 'dummy', want = type === 'glaive' ? a.r + t.r + a.s.range * (t.boss ? 0.75 : 0.45) : dummy || a.s.scatter ? Math.min(170, range * 0.6) : Math.min(420, range * 0.68), flee = !dummy && hpf < k.retreat;
     const f = flee ? -1 : clamp((d - want) / 90, -1, 1);
     mx = nx * f - ny * b.dir * (dummy ? 0.35 : 0.85); my = ny * f + nx * b.dir * (dummy ? 0.35 : 0.85);
     if (!b.fire && !flee && d > 60) { mx = nx - ny * b.dir * 0.5; my = ny + nx * b.dir * 0.5; }
-    if (!arena) { mx = mx * 0.6 + cx * 1.3; my = my * 0.6 + cy * 1.3; }
+    if (!arena) { const q = type === 'glaive' ? (hpf < 0.4 ? 1 : 0.12) : 1.3; mx = mx * 0.6 + cx * q; my = my * 0.6 + cy * q; }
     if (a.c.stand && crowd < 0.5 && b.fire && hpf > 0.55) mx = my = 0;
     if (a.c.blade && a.dashes > 0 && d < 130 && !dummy && hpf > 0.4 && k.dodge > 0.3 && w.rng() < 0.15) { i.mx = nx; i.my = ny; i.dash = true; return; }
   } else {
@@ -117,13 +117,13 @@ function decide(w, a, k, b) {
       if (b.seen[ar.id]) continue; b.seen[ar.id] = 1; if (w.rng() < k.dodge) { danger = ar; break; }
     }
     if (w.tick % 600 < 12) b.seen = {};
-    const hug = !arena && crowd > 1.5 && w.rng() < k.dodge;
+    const hug = !arena && crowd > (type === 'glaive' ? 3.5 : 1.5) && w.rng() < k.dodge;
     let slam = null; if (w.tele) for (const z of w.tele) if (z.t < 0.4 && ((z.r && Math.hypot(a.x - z.x, a.y - z.y) < z.r + a.r) || (z.len && Math.abs(Math.sin(angDiff(z.ang, Math.atan2(a.y - z.y, a.x - z.x)))) * Math.hypot(a.x - z.x, a.y - z.y) < z.w + a.r + 8)) && w.rng() < k.dodge) slam = z;
     if (danger) { const an = Math.atan2(danger.vy, danger.vx) + (Math.PI / 2) * (w.rng() < 0.5 ? 1 : -1); i.mx = Math.cos(an); i.my = Math.sin(an); i.dash = true; }
     else if (slam) { const an = slam.r ? Math.atan2(a.y - slam.y, a.x - slam.x) : slam.ang + (Math.PI / 2) * b.dir; i.mx = Math.cos(an); i.my = Math.sin(an); i.dash = true; }
     else if (hug || (arena && w.storm && Math.hypot(a.x - w.storm.x, a.y - w.storm.y) > w.storm.r + 30)) i.dash = true;
     // hard bots with dodge cards also dodge to use them
-    else if (k.dodge > 0.5 && t && b.fire && a.dashes >= a.s.dashes && (a.c.step || a.c.fan || a.c.snap || a.c.recall || a.c.vanish || a.c.double) && w.rng() < 0.12) i.dash = true;
+    else if (k.dodge > 0.5 && t && b.fire && a.dashes >= a.s.dashes && (a.c.step || a.c.snap || a.c.recall || a.c.vanish || a.c.double) && w.rng() < 0.12) i.dash = true;
   }
 }
 export { CARDS };
