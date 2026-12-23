@@ -2,6 +2,8 @@
 
 Measured on 22 December 2026. Everything comes from bots playing the real rules. No people were measured, and bots never tire, so read these as comparisons between versions and not as a prediction of how you will do.
 
+A second balance pass the same evening changed the numbers for builds, kill times at wave 40, the arena and Journey. Those are in [The second pass](#the-second-pass). The tables above it describe the first release of version 2.
+
 ## Do bounces land?
 
 Arrows fired in random directions on every map, with nobody to hit (600 arrows a row).
@@ -105,3 +107,52 @@ Bots alternate random and planned drafting and use all four weapons. "Medium" an
 | Fierce | 17 of 24 | 4 of 12 |
 
 Most finished runs took 2 to 5 minutes, not counting time spent choosing cards.
+
+## The second pass
+
+### How far apart are the builds?
+
+Fierce, hard bots, all four weapons, carried on into endless. "Before" is the first release of version 2 with 26 runs a plan, "now" is 52 runs a plan. ± is one standard error.
+
+| Plan | Average last wave, before | Average last wave, now | Cleared wave 15, now |
+|---|---|---|---|
+| Blood pact | 38.4 ± 4.1 | 34.8 ± 1.2 | 90% |
+| No plan (random) | 34.8 ± 5.0 | 34.0 ± 1.5 | 88% |
+| Dodge dancer | 45.4 ± 5.0 | 33.6 ± 1.8 | 87% |
+| Close and tough | 41.2 ± 4.9 | 33.4 ± 1.8 | 83% |
+| Wall bouncer | 46.4 ± 5.4 | 33.2 ± 1.3 | 90% |
+| Lightning web | 25.7 ± 3.5 | 32.3 ± 1.3 | 90% |
+| Helpers | 22.5 ± 3.2 | 32.1 ± 0.6 | 98% |
+| Splinter storm | 28.1 ± 5.2 | 31.5 ± 1.8 | 75% |
+| One big shot | 33.2 ± 4.9 | 31.4 ± 1.4 | 83% |
+| Firestorm | 48.8 ± 4.9 | 30.2 ± 1.5 | 85% |
+| Boomerang ring | 31.5 ± 4.4 | 29.7 ± 1.3 | 83% |
+| Deep winter | 34.0 ± 4.6 | 29.0 ± 1.5 | 79% |
+
+The best plan now gets 1.2 times as far as the worst. Before, it was 2.2 times in this larger sample.
+
+**Picking at random still does as well as most plans.** Random used to beat six of the eleven plans. Now it sits near the top of a tight group, and only a few plans are behind it by more than the noise. Random drafts pick up some healing and armour along the way, which narrow plans never do. A bot that looks for cards that work together cleared wave 15 in 97% of 60 runs, against 88% for random, but did not get further into endless (33.6 ± 0.9 against 34.8 ± 1.2 waves).
+
+What changed: helpers use your attack speed, help each other and are no longer weakened by Extra Shot. Lightning strikes a lone enemy instead of doing nothing. Siege Draw and One Perfect Shot multiply your damage. Cold enemies hit softer. Offers lean towards cards you have started, and filling a card with three or more pips masters it. Levels past 30 cost more, because long endless runs used to end with over 100 cards.
+
+### Which cards barely matter late?
+
+Take a random late build, remove one copy of a card and fight the same wave again. 14 fights a cell, so differences under about 10% are noise.
+
+| Card | Damage lost at wave 20, before and now | At wave 35, before and now |
+|---|---|---|
+| Siege Draw | 6%, 26% | none, 26% |
+| Static Arrows | 7%, 30% | none, none |
+| Ghost Fletching | none, 11% | none, 7% |
+| Seed Pod | none, 8% | none, 14% |
+| Hunting Hawk | none, 1% | none, 7% |
+
+Skipping Shot, Spare Wand, Stunning Current, Deep Freeze and Bow Stand still show no measurable damage from one more copy in a late random build.
+
+### Kill times at wave 40
+
+Average seconds for a strawman with a strong build: Longbow 1.00, Sun Staff 1.24, Orb Wand 0.50, Glaive 0.71 (three to five fights each). The middle kill takes 0.27 to 0.67 s. The Longbow took 0.37 s in the first release: levels past 30 now come slower, so late fights last a little longer.
+
+### Arena and Journey
+
+The arena still finishes: 26 rounds of 24 hard bots, 92 seconds on average. Medium-skill bots finished Journey in 23 of 24 runs on Calm, 23 of 24 on Steady and 21 of 24 on Fierce.

@@ -23,7 +23,7 @@ Three difficulty levels. In the arena they change only how well bots see, aim, d
 | Orb Wand | Slow orbs that roll through everyone, then explode | Crowds |
 | Glaive | Wide swings that also cut shots out of the air | Fighting up close |
 
-Cards do something sensible with each weapon or are not offered with it. Longbow, Sun Staff, Orb Wand and Glaive are open from the start.
+Cards do something sensible with each weapon or are not offered with it. Your offers lean towards cards you have already started, and filling a card with three or more pips masters it for a little extra damage and health. Longbow, Sun Staff, Orb Wand and Glaive are open from the start.
 
 ## Maps and terrain
 
@@ -73,6 +73,8 @@ npm run stress     # speed with the largest builds
 node tools/sim.js --mode siege --n 50 --styles random,combo
 node tools/measure.js      # bounces, kill times, healing, early game
 node tools/presence.js     # which cards are in winning runs
+node tools/spread.js       # how far each way of building gets
+node tools/passengers.js   # which cards stop mattering late
 node tools/browser.js      # browser check, needs Playwright
 node tools/frames.js       # frame time in the worst crowd, needs Playwright
 ```
