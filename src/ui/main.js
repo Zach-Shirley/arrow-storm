@@ -257,7 +257,7 @@ function hudTick(dt) {
 function tickGame() { if (!me.bot) readInput(); step(w); drain(); }
 function frame(now) {
   requestAnimationFrame(frame); if (lost || document.hidden) return;
-  if (now - lastT < 1000 / 66) return; // draw at most about 62 times a second, even on fast monitors
+  if (now - lastT < 13) return; // draw at most about 72 times a second, even on fast monitors
   const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now; if (!w) { idle(dt); return; }
   if (state === 'play') {
     acc += dt; let n = 0; while (acc >= DT && n < 5 && state === 'play') { acc -= DT; n++; tickGame(); if (!me.alive || w.over) break; if (me.pending > 0) { openDraft(); break; } } if (n >= 5) acc = 0;

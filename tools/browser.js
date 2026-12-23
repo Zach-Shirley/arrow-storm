@@ -31,7 +31,11 @@ try {
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('#ov').scrollWidth <= innerWidth), `${v.n}: no sideways scrolling`);
     await tap('[data-mode=siege]');
     await tap('[data-a=play]');
-    await p.waitForTimeout(400);
+    await p.waitForSelector('.card'); await p.waitForTimeout(500); await shot('first'); ok((await p.$$('.card')).length === 3, `${v.n}: a free first upgrade`);
+    ok(await p.evaluate(() => [...document.querySelectorAll('.card canvas')].every((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 400) n += d[i] + d[i + 1] + d[i + 2] > 60; return n > 40; })), `${v.n}: every card has its picture`);
+    ok(await p.evaluate(() => [...document.querySelectorAll('.card')].every((c) => { const r = c.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && c.scrollHeight <= c.clientHeight + 2; }) && document.querySelector('#ov').scrollHeight <= innerHeight + 2), `${v.n}: the cards fit the screen`);
+    const plain = await p.textContent('.card'); await tap('[data-a=exact]'); await p.waitForTimeout(150); ok((await p.textContent('.card')) !== plain, `${v.n}: numbers can be shown`); await tap('[data-a=exact]');
+    await tap('.card >> nth=0'); await p.waitForTimeout(250);
     // real input
     const x0 = await p.evaluate(() => __storm.me.x);
     if (v.n === 'desk') {
@@ -59,7 +63,7 @@ try {
     await p.waitForSelector('.card'); await p.waitForTimeout(400); await shot('draft');
     ok((await p.$$('.card')).length === 3, `${v.n}: three cards offered`);
     await tap('.card >> nth=1'); await p.waitForTimeout(150);
-    ok(await p.evaluate(() => __storm.state === 'play' && __storm.me.order.length === 1), `${v.n}: card taken`);
+    ok(await p.evaluate(() => __storm.state === 'play' && __storm.me.order.length === 2), `${v.n}: card taken`);
     await p.evaluate(() => { __storm.bot(); return __storm.run(75, 1); });
     await p.waitForTimeout(700); await shot('siege');
     // pause, reload, continue
@@ -84,7 +88,14 @@ try {
     await p.waitForTimeout(200); await shot('end');
     ok(await p.evaluate(() => __storm.state === 'end'), `${v.n}: run summary appears`);
     await tap('[data-a=again]'); await p.waitForTimeout(200);
-    ok(await p.evaluate(() => __storm.state === 'play' && __storm.w.t < 2), `${v.n}: instant restart`);
+    ok(await p.evaluate(() => ['play', 'draft'].includes(__storm.state) && __storm.w.t < 2), `${v.n}: instant restart`);
+    // every weapon starts from the menu and hurts something
+    for (const bow of ['beam', 'orb', 'glaive']) { const d = await p.evaluate((bow) => { const S = __storm; S.save.bow = bow; S.start({ mode: 'siege', diff: 'easy', map: 'field', seed: 5 }); S.bot(); S.run(20, 0); return [S.me.bow, S.me.dealt]; }, bow); ok(d[0] === bow && d[1] > 100, `${v.n}: ${bow} dealt ${Math.round(d[1])} damage in 20 s`); }
+    // a siege saved by the version before the rework, holding cards that no longer exist
+    await p.evaluate(() => { const old = { v: 1, feats: { first: 1 }, bow: 'long', cloak: 0, mode: 'siege', diff: 'medium', map: 'field', best: {}, runs: 3, seen: {}, combos: {}, siegeRun: { wave: 6, order: ['twin', 'twin', 'rear', 'eye', 'eye', 'bellows', 'dandelion', 'fan', 'warm', 'fresh', 'burn'], lvl: 12, xp: 4, rerolls: 1, hp: 80, breath: 0, by: { arrow: 900 }, t: 140, map: 'field', diff: 'medium', bow: 'long', st: { pending: 0, kills: 80, straw: 80, dealt: 4000, best: 90 } }, set: { mute: true, vol: 0.7, shake: true, nums: true, auto: null } }; addEventListener('pagehide', () => localStorage.setItem('arrow-storm:v1', JSON.stringify(old))); localStorage.setItem('arrow-storm:v1', JSON.stringify(old)); });
+    await p.reload(); await p.waitForFunction(() => window.__storm); await tap('[data-a=resume]'); await p.waitForTimeout(300);
+    const old = await p.evaluate(() => { const S = __storm, m = S.me, known = m.order.every((id) => S.CARDS.some((c) => c.id === id)); return { known, n: m.order.length, pending: m.pending, lvl: m.lvl, wave: S.w.wave, order: m.order.join(' '), dmg: m.s.dmg }; });
+    ok(old.known && old.lvl === 12 && old.wave >= 6 && old.n + old.pending >= 11 && old.dmg > 0, `${v.n}: an old saved siege carries on (${old.order}, ${old.pending} free picks)`); await shot('oldsave');
     await ctx.close();
   }
 } finally { await b.close(); }

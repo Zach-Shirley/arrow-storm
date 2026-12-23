@@ -63,3 +63,5 @@ label.opt{display:flex;justify-content:space-between;align-items:center;gap:14px
 .combo{border-left:5px solid var(--t);background:#1b0d11;border-radius:10px;padding:9px 12px;margin:0 0 8px;font-size:14px}.combo b{color:var(--t);font-size:17px;margin-right:6px}
 .list.wide{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}.list ul{margin:6px 0 0;padding-left:17px}.list.wide .done{border-color:var(--t)}
 @media(prefers-reduced-motion:reduce){#streak{transition:none}}
+
+button{touch-action:manipulation}#ov{overscroll-behavior:contain}#top,.bar span,#streak,#lead{font-variant-numeric:tabular-nums}
