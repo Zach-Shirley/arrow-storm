@@ -83,3 +83,18 @@ test('endless enemies grow in every way but stay slower than you', () => { asser
 test('volleys from the sky are marked for a second first', () => { const w = createWorld({ mode: 'siege', seed: 3, archers: [{ build: [] }] }), a = w.archers[0]; w.wave = TRICKS.volley; w.gap = 0.01; let seen = 0; run(w, 20, () => { a.hp = a.maxHp; for (const z of w.tele) if (z.sky && !z.ok) { z.ok = 1; seen++; assert.ok(z.t0 >= 1); } }); assert.ok(seen > 2); });
 test('a run saved by an older version still loads', () => { const m = modernize(['rear', 'warm', 'bounce', 'bounce', 'bounce', 'bounce', 'eye', 'study', 'dandelion', 'gone', 'twin']); assert.deepEqual(m.order, ['side', 'quick', 'bounce', 'bounce', 'bounce', 'thunder', 'heavy', 'split', 'twin']); assert.equal(m.spare, 2); for (const k in MERGED) assert.ok(!CARD[k] && CARD[MERGED[k]], k); });
 test('strength words come from one fixed scale', () => { for (let i = 1; i < WORDS.length; i++) assert.ok(WORDS[i][0] > WORDS[i - 1][0]); assert.equal(new Set(WORDS.map((q) => q[1])).size, WORDS.length); });
+
+test('journey rooms: every one has a way through, a free start and its own ground', async () => {
+  const { roomMap, ROOMS } = await import('../src/rules/maps.js');
+  for (let seed = 1; seed < 9; seed++) for (let n = 1; n <= 20; n++) {
+    const w = createWorld({ mode: 'siege', journey: true, room: n, seed, archers: [{}] }), a = w.archers[0], m = w.map; assert.equal(m.id, roomMap(n)); assert.equal(m.room, n);
+    const step = 20, W = Math.ceil(m.W / step), H = Math.ceil(m.H / step), hit = (x, y) => m.obs.some((o) => (o.r ? Math.hypot(o.x - x, o.y - y) < o.r + 18 : Math.abs(o.x - x) < o.hw + 18 && Math.abs(o.y - y) < o.hh + 18)), seen = new Set(), go = [[Math.round(a.x / step), Math.round(a.y / step)]]; assert.ok(!hit(a.x, a.y), `start is free in room ${n}`);
+    while (go.length) { const [i, j] = go.pop(), k = j * 1000 + i; if (i < 1 || j < 1 || i >= W - 1 || j >= H - 1 || seen.has(k) || hit(i * step, j * step)) continue; seen.add(k); go.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); }
+    let open = 0; for (let i = 1; i < W - 1; i++) for (let j = 1; j < H - 1; j++) if (!hit(i * step, j * step)) open++; assert.ok(seen.size > open * 0.97, `room ${n}, seed ${seed}: ${seen.size} of ${open} reachable`);
+  }
+});
+test('journey: rooms follow each other, leave nothing behind and end with a win after three bosses', () => {
+  const w = createWorld({ mode: 'siege', journey: true, seed: 3, diff: 'easy', archers: [{ bot: true, skill: 'hard', style: 'combo' }] }), a = w.archers[0]; let room = 1, most = 0;
+  while (!w.over && w.t < 900) { a.hp = a.maxHp; step(w); if (w.map.room !== room) { assert.equal(w.map.room, room + 1); room = w.map.room; most = Math.max(most, w.zones.length + w.traps.length + a.sticks.length); assert.ok(a.y > w.map.H * 0.6); } for (const u of w.units) assert.ok(u.x > -80 && u.x < w.map.W + 80 && u.y > -80 && u.y < w.map.H + 80); }
+  assert.ok(w.won); assert.equal(room, 15); assert.ok(most < 8);
+});

@@ -10,8 +10,9 @@ A top-down action game for the browser about stacking upgrades. Start with a bow
 
 - **Arena.** You and 23 bot archers, one life each, inside a storm that closes in. Everyone levels up and drafts cards. A defeated archer drops a quiver, which heals you and adds one of *their* cards to your next choice.
 - **Siege.** You against 15 waves of living straw and three bosses, then endless waves. Late waves come from every side, move faster, hit harder and learn new tricks, and each trick shows a warning first. Enemies on foot stay slower than you. Progress is saved after each wave.
+- **Journey.** Three chapters of five short rooms. Each chapter has its own ground and ends with a boss. Rooms are laid out fresh every run, and progress is saved after each one.
 
-Three difficulty levels. In the arena they change only how well bots see, aim, dodge and draft. Bots always have the same health and damage as you. In the siege they change enemy health and damage, and the menu says by how much.
+Three difficulty levels. In the arena they change only how well bots see, aim, dodge and draft. Bots always have the same health and damage as you. In the siege and the journey they change enemy health and damage, and the menu says by how much.
 
 ## Weapons
 

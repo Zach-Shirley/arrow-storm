@@ -10,8 +10,12 @@ export const MAPS = {
 export const WATER = 1, GRASS = 2, AREA = 16;
 export const TERRAIN = { slow: 0.3, bolt: 0.25, quench: 4, see: 190, quiet: 1, lit: 0.4 };
 const TAU = Math.PI * 2;
-export function buildMap(id, mode) {
-  const arena = mode === 'arena', W = arena ? 3400 : 1600, H = arena ? 3400 : 1200, cx = W / 2, cy = H / 2;
+// The journey: small rooms, five to a chapter, the fifth with a boss. Each chapter has its own ground.
+export const CHAPTERS = ['field', 'fen', 'stones', 'mill'];
+export const ROOMS = 5;
+export const roomMap = (n) => CHAPTERS[Math.floor((n - 1) / ROOMS) % CHAPTERS.length];
+export function buildMap(id, mode, room = 0, seed = 1) {
+  const arena = mode === 'arena', W = arena ? 3400 : room ? 1240 : 1600, H = arena ? 3400 : room ? 880 : 1200, cx = W / 2, cy = H / 2;
   const m = { id, W, H, obs: [], water: [], grass: [], dry: [], fires: [], paths: [], marks: [] };
   const box = (x, y, hw, hh, kind = 'wall', low = false) => m.obs.push({ x, y, hw, hh, kind, low });
   const cir = (x, y, r, kind = 'stone', low = false) => m.obs.push({ x, y, r, kind, low });
@@ -22,7 +26,24 @@ export function buildMap(id, mode) {
   const stream = (pts, r) => { for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], n = Math.ceil(Math.hypot(bx - ax, by - ay) / (r * 0.6)); for (let k = 0; k <= n; k++) m.water.push({ x: ax + ((bx - ax) * k) / n, y: ay + ((by - ay) * k) / n, r }); } };
   const fire = (x, y, r = 30, solid = 0) => { m.fires.push({ x, y, r }); if (solid) cir(x, y, solid, 'brazier'); };
 
-  if (id === 'field') {
+  if (room) {
+    m.room = room; const rng = makeRng(seed * 977 + room * 131), boss = room % ROOMS === 0, solid = { field: 'hay', fen: 'stump', stones: 'stone', mill: 'wall' }[id], low = { field: 'fence', fen: 'log', stones: 'crate', mill: 'crate' }[id];
+    const block = (x, y, r) => (id === 'mill' ? box(x, y, r * 1.5, 16) : cir(x, y, r, solid)), pair = (x, y, r) => { block(cx - x, cy + y, r); block(cx + x, cy + y, r); }, bar = (x, y, l, up) => { for (const s of [-1, 1]) box(cx + s * x, cy + y, up ? 9 : l, up ? l : 9, low, true); };
+    const pool = (x, y) => m.water.push({ x, y, r: 74 }, { x: x + 62, y: y + 22, r: 58 }, { x: x - 54, y: y + 26, r: 52 }), tuft = (x, y) => m.grass.push({ x, y, r: 72 }, { x: x + 58, y: y + 20, r: 54 });
+    m.paths.push([[cx, H], [cx - 40, H * 0.66], [cx + 30, H * 0.33], [cx, 0]]);
+    if (boss) { pair(370, -230, 40); pair(370, 210, 40); for (const s of [-1, 1]) fire(cx + s * 520, 80, 28, 11); }
+    else [ // six ways to lay out a room, mirrored left to right so neither side is the wrong one
+      () => { pair(250, -190, 42); pair(250, 110, 42); bar(440, -40, 80, true); },
+      () => { pair(150, -90, 38); pair(330, -210, 34); bar(330, 90, 90); },
+      () => { block(cx, cy - 60, 58); pair(330, 60, 36); bar(210, -230, 80); },
+      () => { bar(210, -30, 110); pair(420, -190, 40); pair(420, 170, 34); },
+      () => { pair(190, -230, 34); pair(330, -90, 34); pair(450, 60, 34); },
+      () => { pair(110, -170, 32); pair(110, 40, 32); bar(380, -70, 90, true); },
+    ][rng.int(6)]();
+    const spots = [[130, 130], [W - 150, 130], [130, H - 150], [W - 150, H - 150]].filter(([x, y]) => !clash(x, y, 96)), want = { field: ['g', 'g'], fen: ['w', 'w', 'g'], stones: ['w', 'g'], mill: ['g', 'w'] }[id];
+    for (const k of want) { if (!spots.length) break; const [x, y] = spots.splice(rng.int(spots.length), 1)[0]; k === 'w' ? pool(x, y) : tuft(x, y); }
+    if (!boss) { const s = rng() < 0.5 ? -1 : 1; if (!clash(cx + s * 560, cy, 40)) fire(cx + s * 540, cy + 20, 26, 11); }
+  } else if (id === 'field') {
     if (arena) {
       fire(cx, cy, 104, 58); m.obs[m.obs.length - 1].kind = 'pyre';
       m.paths.push([[0, cy - 60], [700, cy + 30], [cx, cy], [2700, cy - 40], [W, cy + 50]], [[cx + 40, 0], [cx - 50, 800], [cx, cy], [cx + 50, 2600], [cx - 40, H]]);

@@ -1,6 +1,6 @@
 // Siege mode: one archer against waves of living practice targets.
-import { DT, TAU, angDiff, spawnArrow, hurt, heal, freeSpot, clamp, mkUnit, unseen } from './world.js';
-import { groundAt, WATER, TERRAIN } from './maps.js';
+import { DT, TAU, angDiff, spawnArrow, hurt, heal, freeSpot, clamp, mkUnit, unseen, enterRoom } from './world.js';
+import { groundAt, WATER, TERRAIN, ROOMS } from './maps.js';
 
 export const SIEGE_DIFF = {
   easy: { name: 'Calm', hp: 0.72, dmg: 0.6, text: 'Enemies have 28% less health and deal 40% less damage.' },
@@ -38,8 +38,9 @@ export const ELITE = { hp: 3.2, dmg: 1.35, r: 1.32, xp: 4 };
 export function startSiege(w) {
   w.wave = 0; w.gap = 1.6; w.queue = []; w.spawnT = 0; w.tele = []; w.won = false; w.endless = false; w.boss = null; w.waveT = 0; w.waveLog = []; w.volleyT = 6;
 }
-export function waveList(n, rng) {
-  const out = []; let budget = 6 + n * 2.3 + Math.max(0, n - LAST_WAVE) * 2; const boss = bossFor(n); if (boss) budget *= 0.42;
+export const ROOM = 0.85; // a journey room holds fewer enemies than a siege wave, and they are worth more
+export function waveList(n, rng, k = 1) {
+  const out = []; let budget = 6 + n * 2.3 + Math.max(0, n - LAST_WAVE) * 2; const boss = bossFor(n); budget *= k; if (boss) budget *= 0.42;
   const kinds = Object.keys(MOBS).filter((k) => MOBS[k].from <= n);
   const fresh = kinds.filter((k) => MOBS[k].from === n);
   for (const k of fresh) for (let i = 0; i < 2; i++) { out.push(k); budget -= MOBS[k].cost; }
@@ -58,7 +59,7 @@ function spawnMob(w, kind, x, y, boss, small) {
   const hp = b.hp * D.hp * T * (boss ? cyc * (w.wave > LAST_WAVE ? waveScale(w.wave) / waveScale(LAST_WAVE) : 1) : sc);
   const el = !boss && !small && w.wave >= TRICKS.elite && w.rng() < Math.min(0.16, 0.05 + (w.wave - TRICKS.elite) * 0.006), E = el ? ELITE : { hp: 1, dmg: 1, r: 1, xp: 1 }, sp = b.spd * (0.92 + w.rng() * 0.16) * speedScale(w.wave);
   const u = mkUnit(w, { kind: 'mob', mob: kind, boss: !!boss, elite: el, name: b.name, x, y, r: b.r * E.r, hp: hp * E.hp, maxHp: hp * E.hp,
-    spd: boss ? b.spd * Math.min(1.35, speedScale(w.wave)) : Math.min(sp, b.flies ? TOP_SPEED.fly : TOP_SPEED.walk), dmg: b.dmg * D.dmg * dmgScale(w.wave) * E.dmg, xp: b.xp * (1 + w.wave * 0.03) * E.xp, flies: !!b.flies, ang: 0, st8: 0, stT: 0.6 + w.rng() * 1.4, hitT: 0, haste: 0, seed: w.rng() * 10 });
+    spd: boss ? b.spd * Math.min(1.35, speedScale(w.wave)) : Math.min(sp, b.flies ? TOP_SPEED.fly : TOP_SPEED.walk), dmg: b.dmg * D.dmg * dmgScale(w.wave) * E.dmg, xp: b.xp * (1 + w.wave * 0.03) * E.xp / (w.journey && !boss ? ROOM : 1), flies: !!b.flies, ang: 0, st8: 0, stT: 0.6 + w.rng() * 1.4, hitT: 0, haste: 0, seed: w.rng() * 10 });
   if (kind === 'shield') u.shieldAng = 0;
   if (!u.flies) freeSpot(w, u);
   w.units.push(u); if (boss) w.boss = u;
@@ -67,6 +68,7 @@ function spawnMob(w, kind, x, y, boss, small) {
 }
 function edge(w) {
   const p = w.archers[0], m = w.map; let x, y, k = 0;
+  if (w.journey) { do { const s = w.rng.int(4); x = s === 0 ? 34 : s === 1 ? m.W - 34 : w.rng.range(50, m.W - 50); y = s < 2 ? w.rng.range(40, m.H * 0.6) : 34; } while (Math.hypot(x - p.x, y - p.y) < 330 && k++ < 12); return [x, y]; } // they come from ahead and the sides
   do { const s = w.rng.int(4); x = s === 0 ? 30 : s === 1 ? m.W - 30 : w.rng.range(40, m.W - 40); y = s === 2 ? 30 : s === 3 ? m.H - 30 : w.rng.range(40, m.H - 40); if (s < 2) y = w.rng.range(40, m.H - 40); }
   while (Math.hypot(x - p.x, y - p.y) < 420 && k++ < 12);
   return [x, y];
@@ -80,24 +82,24 @@ export function stepSiege(w) {
   } else if (w.waveT < 1) w.stormOn = false;
   if (w.gap > 0) {
     if ((w.gap -= DT) <= 0) {
-      w.wave++; w.waveT = 0; const l = waveList(w.wave, w.rng); w.queue = l.mobs; w.spawnT = 0;
+      w.wave++; w.waveT = 0; if (w.journey && w.map.room !== w.wave) enterRoom(w, w.wave); const l = waveList(w.wave, w.rng, w.journey ? ROOM : 1); w.queue = l.mobs; w.spawnT = 0;
       if (w.fx) w.ev.push({ t: 'wave', n: w.wave, boss: l.boss });
       if (l.boss) { const [x, y] = edge(w); spawnMob(w, l.boss, x, y, true); }
     }
   } else {
     let mobs = 0; for (const u of w.units) if (u.kind === 'mob' && u.alive) mobs++;
-    if (w.queue.length && (w.spawnT -= DT) <= 0 && mobs < 70) {
-      w.spawnT = mobs < 4 ? 0.15 : Math.max(0.22, 1.0 - w.wave * 0.045); 
+    if (w.queue.length && (w.spawnT -= DT) <= 0 && mobs < (w.journey ? 5 + w.wave * 0.7 : 70)) {
+      w.spawnT = mobs < 4 || w.journey ? 0.15 : Math.max(0.22, 1.0 - w.wave * 0.045); 
       for (let g = Math.min(5, 1 + (Math.max(0, w.wave - LAST_WAVE) / 7 | 0)); g > 0 && w.queue.length; g--) { const k = w.queue.shift(); // late waves arrive from several sides at once
       const [x, y] = edge(w); for (let i = 0; i < 1 + (k === 'crow' ? 2 : 0) && (i === 0 || w.queue[0] === 'crow'); i++) { if (i) w.queue.shift(); spawnMob(w, k, x + i * 26, y + i * 18); } }
     }
     // Stalling is not a plan: slow waves overlap, and the last one gets angrier.
-    if (!w.queue.length && mobs && w.waveT > WAVE_MAX && w.wave % 5 && (w.wave + 1) % 5) { w.waveLog.push({ n: w.wave, t: w.waveT, hp: p.hp / p.maxHp }); w.gap = 0.01; return; }
+    if (!w.queue.length && mobs && !w.journey && w.waveT > WAVE_MAX && w.wave % 5 && (w.wave + 1) % 5) { w.waveLog.push({ n: w.wave, t: w.waveT, hp: p.hp / p.maxHp }); w.gap = 0.01; return; }
     if (!w.queue.length && !mobs) {
-      w.waveLog.push({ n: w.wave, t: w.waveT, hp: p.hp / p.maxHp }); w.boss = null; heal(p, p.maxHp * 0.12, 'wave');
+      w.waveLog.push({ n: w.wave, t: w.waveT, hp: p.hp / p.maxHp }); w.boss = null; heal(p, p.maxHp * (w.journey && w.wave % ROOMS === 0 ? 0.6 : 0.12), 'wave');
       if (w.fx) w.ev.push({ t: 'clear', n: w.wave });
       if (w.wave === LAST_WAVE && !w.endless) { w.won = true; w.over = true; w.winner = p; return; }
-      w.gap = 2.2;
+      w.gap = w.journey ? 1.7 : 2.2;
     }
   }
   // From wave 23, volleys drop out of the sky. Every one is marked on the ground for a full second first.

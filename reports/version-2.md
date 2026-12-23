@@ -93,3 +93,15 @@ These samples are small and use different difficulties, so treat them as a check
 | Twin Bow | 3 |
 
 An even split would be 8 each.
+
+## Journey
+
+Bots alternate random and planned drafting and use all four weapons. "Medium" and "easy" describe how well the bot aims and dodges.
+
+| Setting | Medium bots who finished | Easy bots who finished |
+|---|---|---|
+| Calm | 21 of 24 | 12 of 12 |
+| Steady | 22 of 24 | 8 of 12 |
+| Fierce | 17 of 24 | 4 of 12 |
+
+Most finished runs took 2 to 5 minutes, not counting time spent choosing cards.

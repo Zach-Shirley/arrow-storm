@@ -2,7 +2,7 @@
 // simulator all run exactly this file.
 import { makeRng } from './rng.js';
 import { CARD, CARDS, RARITY, SHARD_BASE, SHARD_RANGE, val, synergies } from './cards.js';
-import { buildMap, groundAt, WATER, GRASS, TERRAIN } from './maps.js';
+import { buildMap, roomMap, groundAt, WATER, GRASS, TERRAIN } from './maps.js';
 import { thinkBot, draftPick } from './bots.js';
 import { stepMobs, startSiege, stepSiege, mobDied, SIEGE_DIFF } from './siege.js';
 
@@ -44,7 +44,7 @@ export function createWorld(o) {
     nextId: 1, over: false, winner: null, unlocked: o.unlocked || null, draftLog: o.log ? [] : null,
     storm: null, wave: 0, diff: o.diff || 'medium', pvp: o.pvp || PVP, perf: { drops: 0, merged: 0, maxArrows: 0 }, tune: { ...(o.tune || {}) },
   };
-  w.map = buildMap(o.map || 'field', w.mode);
+  w.journey = !!o.journey; w.map = w.journey ? buildMap(roomMap(o.room || 1), w.mode, o.room || 1, w.seed) : buildMap(o.map || 'field', w.mode);
   buildGrid(w);
   const n = o.archers.length;
   o.archers.forEach((cfg, i) => {
@@ -52,7 +52,7 @@ export function createWorld(o) {
     if (w.mode === 'arena') {
       const an = (i / n) * TAU + w.rng() * 0.12, R = w.map.W * (i % 3 === 2 ? 0.2 : 0.42);
       a.x = w.map.W / 2 + Math.cos(an) * R; a.y = w.map.H / 2 + Math.sin(an) * R;
-    } else { a.x = w.map.W / 2 + i * 60; a.y = w.map.H / 2; }
+    } else { a.x = w.map.W / 2 + i * 60; a.y = w.journey ? w.map.H - 130 : w.map.H / 2; }
     freeSpot(w, a);
     a.px = a.x; a.py = a.y;
     w.units.push(a); w.archers.push(a);
@@ -226,6 +226,14 @@ function buildGrid(w) {
     const ex = (o.r || o.hw) + 24, ey = (o.r || o.hh) + 24;
     eachCell(w, o.x - ex, o.y - ey, o.x + ex, o.y + ey, (k) => w.ogrid[k].push(o));
   }
+}
+// Journey: leave everything behind and walk into the next room.
+export function enterRoom(w, n) {
+  w.map = buildMap(roomMap(n), w.mode, n, w.seed); buildGrid(w); w.boss = null; w.tele.length = 0;
+  for (const ar of w.arrows) ar.dead = true; for (const l of [w.zones, w.traps, w.stands, w.rains, w.echoes]) l.length = 0;
+  const a = w.archers[0]; w.units = w.archers.slice(); a.sticks.length = 0; a.x = w.map.W / 2; a.y = w.map.H - 130; a.kx = a.ky = 0; freeSpot(w, a); a.px = a.x; a.py = a.y; a.inv = Math.max(a.inv, 1); a.dashes = a.s.dashes;
+  for (const h of a.hawks) { h.x = h.px = a.x; h.y = h.py = a.y; h.tgt = null; }
+  if (w.fx) w.ev.push({ t: 'room', n });
 }
 function cx(w, x) { const c = (x / CELL + 1) | 0; return c < 0 ? 0 : c >= w.gw ? w.gw - 1 : c; }
 function cy(w, y) { const c = (y / CELL + 1) | 0; return c < 0 ? 0 : c >= w.gh ? w.gh - 1 : c; }

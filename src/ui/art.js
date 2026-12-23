@@ -209,6 +209,10 @@ const S = {
   'w:beam': [150, 60, () => { beam(142, 78, 310, 34, 14, '#ffc23c'); staff(130, 81, -0.255, 128, '#ffd05a'); hot(146, 77, 44, GOLD, 0.8); }], 'w:orb': [200, 70, () => { orb(214, 70, 40, '#a878ff'); orb(118, 52, 13, '#c9a4ff'); staff(120, 118, -0.6, 104, '#c08aff'); }],
   'w:glaive': [170, 70, () => { crescent(140, 96, -0.5, 104, '#ffd98c', 0.26); glaive(172, 74, -0.62, 158); }],
   'm:arena': [150, 60, () => { ring(150, 122, 142, 40, 4, RED); for (const [x, s, f] of [[52, 0.62, 0], [250, 0.62, 1], [96, 0.5, 0], [206, 0.5, 1]]) hero(x, 136 - (s < 0.6 ? 16 : 0), s, 'draw', '#ff9a88', { flip: f, cloak: ['#46618f', '#5f7f45', '#7d4a83', '#c9963c'][(x / 60) | 0] }); hero(150, 164, 1.08, 'back', '#ffd9a0'); }, { theme: 'blood' }],
+  'm:journey': [150, 62, () => {
+    c.fillStyle = lin(150, 96, 150, 170, 'rgba(255,190,110,.75)', 'rgba(120,50,40,.1)'); c.beginPath(); c.moveTo(138, 98); c.lineTo(162, 98); c.lineTo(214, 170); c.lineTo(86, 170); c.fill(); // a lit path
+    add(() => { glow(150, 72, 62, '#ffc46a', 0.9); }); for (const [x, w, h] of [[150, 34, 84]]) { c.fillStyle = '#2a1218'; for (const q of [-1, 1]) { c.beginPath(); c.roundRect(x + q * w - 8, 100 - h, 16, h + 4, 4); c.fill(); c.strokeStyle = 'rgba(255,190,120,.6)'; c.lineWidth = 1.4; c.stroke(); } c.fillStyle = '#3a1a20'; c.beginPath(); c.roundRect(x - w - 18, 100 - h - 10, w * 2 + 36, 15, 5); c.fill(); c.stroke(); }
+    foe(150, 104, 0.66, { eyes: '#ff4a2a' }); for (const q of [-1, 1]) { foe(150 + q * 92, 124, 0.42); foe(150 + q * 126, 134, 0.5); } hero(150, 176, 0.82, 'back', '#ffd9a0'); }, { theme: 'volley' }],
   'm:siege': [150, 50, () => { for (let i = 0; i < 7; i++) foe(24 + i * 42, 118 + (i % 2) * 7, 0.52); foe(150, 128, 0.95, { eyes: '#ff4a2a' }); hero(150, 184, 0.98, 'back', '#ffd9a0'); }, { theme: 'volley' }],
 };
 export const hasArt = (id) => !!S[id];
