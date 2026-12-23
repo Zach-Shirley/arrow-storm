@@ -14,7 +14,7 @@ const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Mat
 export function initRender(canvas) { cv = canvas; g = cv.getContext('2d', { alpha: false }); resize(); }
 export function resize() {
   W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.3e6 / (W * H))); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-  cam.s = Math.sqrt((W * H) / (Math.min(W, H) < 520 ? 500000 : 800000)); vig = null;
+  cam.s = Math.sqrt((W * H) / (Math.min(W, H) < 520 ? 610000 : 800000)); vig = null;
 }
 export const toWorld = (sx, sy) => ({ x: (sx - W / 2) / cam.s + cam.x, y: (sy - H / 2) / cam.s + cam.y });
 export const viewSize = () => ({ w: W / cam.s, h: H / cam.s });
@@ -120,18 +120,19 @@ export function buildLook(me) {
   const cols = top.slice(0, 3).map((k) => GLOW[k] || THEMES[k].color), power = Math.min(1, me.order.length / 34 + combos.length * 0.16);
   look = { combos, themes: top, cols, main: trailColor(me.c), power, shot: forge(me.c, { cols, power }) }; return look;
 }
-const GLOW = { ember: '#ff7a2c', frost: '#6fc4ff', storm: '#b07cff', splinter: '#a8e05c', blood: '#ff3c56', shadow: '#9a78d0', flight: '#7fe0c8', hunter: '#ffd890', volley: '#ffc04a', allies: '#ffa86a', craft: '#ffd76e' };
+// Your own shots never use red: red is only ever something that can hurt you.
+const GLOW = { ember: '#ff7a2c', frost: '#6fc4ff', storm: '#b07cff', splinter: '#a8e05c', blood: '#ff9ad8', shadow: '#9a78d0', flight: '#7fe0c8', hunter: '#ffd890', volley: '#ffc04a', allies: '#ffa86a', craft: '#ffd76e' };
 
 // ------------------------------------------------------------------ effects
 // add: 1 glows, 2 is a glowing streak
 export function puff(x, y, n, col, sp = 120, life = 0.4, size = 3, add = 0) { for (let i = 0; i < n && parts.length < MAXP; i++) { const a = Math.random() * TAU, v = sp * (0.3 + Math.random()); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: life * (0.6 + Math.random() * 0.6), l: life, col, add, s: size * (0.6 + Math.random() * 0.8) }); } }
-export function ringFx(x, y, r, col, t = 0.3, fill = 0, core = 0) { if (rings.length < 70) rings.push({ x, y, r, col, t, l: t, fill, core }); }
+export function ringFx(x, y, r, col, t = 0.3, fill = 0, core = 0) { if (rings.length >= 70) return; if (core || fill) { let n = 0; for (const q of rings) if ((q.core || q.fill) && Math.hypot(q.x - x, q.y - y) < (q.r + r) * 0.6) n++; core /= 1 + n; fill /= 1 + n * 0.7; } rings.push({ x, y, r, col, t, l: t, fill, core }); } // overlapping blasts share their light
 // Marks left on the ground: burnt, frosted or struck.
 export function scarFx(x, y, r, col, t = 7) { for (const s of scars) if (s.col === col && Math.hypot(s.x - x, s.y - y) < r * 0.5) { s.t = t; return; } if (scars.length > 54) scars.shift(); scars.push({ x, y, r, col, t, l: t, a: Math.random() * 6 }); }
 export function zapFx(e) { if (zaps.length < 46) { const p = []; const n = 6, dx = e.x1 - e.x0, dy = e.y1 - e.y0, L = Math.hypot(dx, dy) || 1; for (let i = 0; i <= n; i++) { const j = i && i < n ? (Math.random() - 0.5) * L * 0.16 : 0; p.push(e.x0 + (dx * i) / n - (dy / L) * j, e.y0 + (dy * i) / n + (dx / L) * j); } const b = []; for (let q = 0; q < 2; q++) { const i = 2 * (1 + ((Math.random() * (n - 2)) | 0)), a = Math.atan2(dy, dx) + (Math.random() - 0.5) * 2.2, l = Math.min(70, L * 0.35); b.push(p[i], p[i + 1], p[i] + Math.cos(a) * l * 0.5 + Math.random() * 8, p[i + 1] + Math.sin(a) * l * 0.5, p[i] + Math.cos(a + 0.3) * l, p[i + 1] + Math.sin(a + 0.3) * l); } zaps.push({ p, b, t: 0.18, mine: e.mine }); } }
 export function numFx(u, d, crit, mine) {
   for (const n of nums) if (n.u === u && n.t > 0.35 && n.mine === mine) { n.d += d; n.t = Math.max(n.t, 0.55); n.crit ||= crit; return; } // stack hits on one target into one number
-  if (nums.length < (mine && !crit ? 18 : 34)) nums.push({ u, x: u.x, y: u.y - u.r - 6, d, crit, mine, t: 0.7 });
+  if (nums.length < (mine ? (crit ? 15 : 9) : 24)) nums.push({ u, x: u.x, y: u.y - u.r - 6, d, crit, mine, t: 0.7 });
 }
 export const inView = (x, y, m = 60) => Math.abs(x - cam.x) < W / cam.s / 2 + m && Math.abs(y - cam.y) < H / cam.s / 2 + m;
 
@@ -189,11 +190,15 @@ export function draw(w, me, al, dt, o) {
     if (u.stun > 0) { g.strokeStyle = '#e4d2ff'; g.lineWidth = 2; g.beginPath(); for (let i = 0; i < 3; i++) { const q = w.t * 9 + i * 2.1; g.moveTo(x + Math.cos(q) * (u.r + 5), y + Math.sin(q) * (u.r + 5)); g.lineTo(x + Math.cos(q + 0.4) * (u.r + 10), y + Math.sin(q + 0.4) * (u.r + 10)); g.lineTo(x + Math.cos(q + 0.8) * (u.r + 4), y + Math.sin(q + 0.8) * (u.r + 4)); } g.stroke(); }
     if (u.flash > 0) { g.globalAlpha = Math.min(0.6, u.flash * 7) * FL(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, u.r * 0.95, 0, TAU); g.fill(); g.globalAlpha = 1; }
   }
-  if (me.alive && !me.hidden) { g.strokeStyle = 'rgba(20,6,8,.6)'; g.lineWidth = 4.5; g.beginPath(); g.arc(lx(me), ly(me), me.r + 7, 0, TAU); g.stroke(); g.strokeStyle = 'rgba(255,232,184,.95)'; g.lineWidth = 2.2; g.stroke(); }
+  if (me.alive && !(me.hidden > 0)) ring(lx(me), ly(me), me.r + 7);
   drawGrass(g, m, me, inView, w.t, w.mode === 'siege');
   beams(w, me, al, B, dt); swings(dt, me, B); if (dt) shed(w, me, B); arrows(w, me, al, B); allies(w, me, al, B, lx(me), ly(me));
   for (const a of w.archers) if (a.alive && a.orb.length) for (const k of a.orb) if (k.x !== undefined && inView(k.x, k.y)) { if (a !== me) shaft(k.x, k.y, k.an + Math.PI / 2, 13, '#ff6a58', 2.2); else if (k.orb) stamp(B.shot.orb, k.x, k.y, w.t * 3, (k.r / 27) * 0.9, 0.5, 0.5); else { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.6; stamp(B.shot.trail, k.x, k.y, k.an + Math.PI / 2, 0.28 + k.r * 0.016, 0.92, 0.5); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; stamp(B.shot.body, k.x, k.y, k.an + Math.PI / 2, 0.42 + k.r * 0.03, 0.8, 0.5); } g.setTransform(baseM); }
-  fx(dt); overhead(m, w.t, me);
+  fx(dt); arrows(w, me, al, B, true);
+  // What can hurt you, and where you are, go on top of your own effects.
+  if (w.tele) { g.strokeStyle = 'rgba(255,120,96,.9)'; g.lineWidth = 2.4; g.beginPath(); for (const z of w.tele) if (z.r) { g.moveTo(z.x + z.r, z.y); g.arc(z.x, z.y, z.r, 0, TAU); } else { const c = Math.cos(z.ang), q = Math.sin(z.ang); for (const k of [-1, 1]) { g.moveTo(z.x - q * z.w * k, z.y + c * z.w * k); g.lineTo(z.x - q * z.w * k + c * z.len, z.y + c * z.w * k + q * z.len); } } g.stroke(); }
+  if (me.alive && !(me.hidden > 0)) { const x = lx(me), y = ly(me); ring(x, y, me.r + 7); if (w.units.length > 22) { const Y = y - me.r - 20 + Math.sin(w.t * 5) * 2; g.fillStyle = '#ffe8b8'; g.strokeStyle = '#1c0a0c'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, Y + 11); g.lineTo(x - 10, Y - 3); g.lineTo(x, Y + 1); g.lineTo(x + 10, Y - 3); g.closePath(); g.stroke(); g.fill(); } }
+  overhead(m, w.t, me);
   if (w.storm) stormEdge(w, vw, vh);
   if (o.aimLine && me.alive && me.s.type !== 'glaive' && !(me.s.type === 'beam' && me.beamT > 0)) { const R = me.s.range, a = me.ang, x = lx(me), y = ly(me); g.strokeStyle = 'rgba(255,230,190,.17)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + Math.cos(a) * 34, y + Math.sin(a) * 34); g.lineTo(x + Math.cos(a) * R, y + Math.sin(a) * R); g.stroke(); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -309,9 +314,11 @@ function allies(w, me, al, B, mx, my) {
   for (const q of w.rains) if (inView(q.x, q.y, q.r)) { const mine = q.own === me, col = mine ? '#ffd98c' : '#ff5a48'; g.globalAlpha = 0.5; g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.arc(q.x, q.y, q.r, 0, TAU); g.stroke(); g.fillStyle = col; g.globalAlpha = 0.07; g.fill(); g.globalAlpha = 0.9; g.strokeStyle = mine ? '#fff0c4' : '#ff8a70'; g.lineWidth = 2.4; g.beginPath(); for (let i = 0; i < 16; i++) { const h = Math.sin(i * 91.7 + q.x) * 43758.5, f = h - Math.floor(h), an = i * 2.4, R = Math.sqrt((i + 0.5) / 16) * q.r, p = (w.t * 3.4 + f) % 1, up = (1 - p) * 190, x = q.x + Math.cos(an) * R + up * 0.24, y = q.y + Math.sin(an) * R - up; g.moveTo(x, y); g.lineTo(x + 6, y - 24); } g.stroke(); g.globalAlpha = 1; }
   if (me.c.thunder && me.alive) { const x = mx - 34 + Math.sin(w.t) * 6, y = my - 74 + Math.cos(w.t * 1.4) * 4; g.globalAlpha = 0.8; put(sprite('cloud', 96, (c) => { for (const [X, Y, R, q] of [[-20, 6, 17, '#3a2e58'], [20, 7, 16, '#352a50'], [0, 8, 20, '#443668'], [-10, -5, 17, '#5c4a88'], [11, -3, 16, '#54437c'], [-5, -9, 11, '#7c68ac']]) ball(c, X, Y, R, q, 0.3, -0.3); }), x, y, 0, 0.62 + me.c.thunder * 0.09); g.globalAlpha = 1; if (me.cloudT > 1.2) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.7 * FL(); put(glowS('#b58cff'), x, y, 0, 1.3); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; } }
 }
-function arrows(w, me, al, B) {
+function ring(x, y, r) { g.strokeStyle = 'rgba(20,6,8,.6)'; g.lineWidth = 4.5; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); g.strokeStyle = 'rgba(255,232,184,.95)'; g.lineWidth = 2.2; g.stroke(); }
+// foes: false draws your shots, true draws theirs.
+function arrows(w, me, al, B, foes = false) {
   const tc = B.main;
-  g.setTransform(baseM); const mine = [], bad = []; for (const a of w.arrows) if (inView(a.x, a.y, 40)) { if (a.team === me.team) mine.push(a); else if (a.orb || a.wave) foeOrb(a, al); else bad.push(a); }
+  g.setTransform(baseM); const mine = [], bad = []; for (const a of w.arrows) if ((a.team !== me.team) === foes && inView(a.x, a.y, 40)) { if (!foes) mine.push(a); else if (a.orb || a.wave) foeOrb(a, al); else bad.push(a); }
   const busy = Math.min(1, 46 / Math.max(46, mine.length)); // fade your own arrows as the screen fills, never the dangerous ones
   const batch = (list, trail, col, head, alpha, scale) => {
     if (!list.length) return;

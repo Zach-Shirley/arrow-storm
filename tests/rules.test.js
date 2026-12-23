@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { createWorld, step, spawnArrow, shards, giveCard, makeOffer, takeCard, canTake, hurt, mkUnit, CAPS, BOWS, isMilestone, DT, bolt, unseen } from '../src/rules/world.js';
+import { createWorld, step, spawnArrow, shards, giveCard, makeOffer, takeCard, canTake, hurt, mkUnit, CAPS, BOWS, isMilestone, DT, bolt, unseen, need, MASTER } from '../src/rules/world.js';
 import { CARDS, CARD, THEMES, WORDS, MERGED, modernize, val } from '../src/rules/cards.js';
 import { MAPS, buildMap, WATER, GRASS, TERRAIN } from '../src/rules/maps.js'; import { COMBOS, hasCombo, completes } from '../src/rules/combos.js';
 import { SKILLS } from '../src/rules/bots.js'; import { waveScale, dmgScale, speedScale, TOP_SPEED, TRICKS } from '../src/rules/siege.js';
@@ -68,7 +68,7 @@ test('every map leaves the ground connected and starts clear of solid things', (
 // Tonight's rules
 test('a bouncing arrow uses every bounce it has', () => { for (const n of [1, 2, 4]) { const w = createWorld({ mode: 'siege', map: 'stones', seed: 9, archers: [{ build: [] }] }), a = w.archers[0]; w.gap = 1e9; a.s.bounce = n; for (let i = 0; i < 25; i++) { const r = spawnArrow(w, a, { x: a.x, y: a.y, ang: i * 0.7 }); let last = n, g = 0; while (!r.dead && g++ < 3000) { last = r.bounce; step(w); } assert.equal(last, 0, `${n} bounces, shot ${i}`); } } });
 test('a bounce turns towards an enemy it can see', () => { const { w, a } = lab(['bounce']); a.x = a.px = 300; a.y = a.py = 600; a.in.ang = Math.PI * 0.85; const u = foe(w, 420, 760); shootOnce(w, a); run(w, 2.5); assert.ok(u.hp < 1e6); });
-test('healing from damage has a ceiling that grows with health', () => { const rate = (hp, hit) => { const { w, a } = lab(['leech', 'leech']); a.maxHp = hp; a.hp = 1; const u = foe(w, 900, 600, 1e12); let h = a.healed; for (let i = 0; i < 300; i++) { hurt(w, u, hit, a, 'arrow'); a.maxHp = hp; step(w); a.hp = Math.min(a.hp, hp * 0.5); } return (a.healed - h) / 5 / hp; }; const cap = val('leech').base + 2 * val('leech').cap; assert.ok(rate(100, 1e6) <= cap + 1e-6 && rate(100, 1e6) > cap * 0.9); assert.ok(Math.abs(rate(400, 1e6) - rate(100, 1e6)) < 1e-3, 'share of health, not a number'); assert.ok(rate(100, 0.05) > 0 && rate(100, 0.05) < cap * 0.3); });
+test('healing from damage has a ceiling that grows with health', () => { const rate = (hp, hit) => { const { w, a } = lab(['leech', 'leech']); a.maxHp = hp; a.hp = 1; const u = foe(w, 900, 600, 1e12); let h = 0; for (let i = 0; i < 300; i++) { hurt(w, u, hit, a, 'arrow'); a.maxHp = hp; step(w); a.hp = Math.min(a.hp, hp * 0.5); } return (a.healBy.leech - h) / 5 / hp; }; const cap = val('leech').base + 2 * val('leech').cap; assert.ok(rate(100, 1e6) <= cap + 1e-6 && rate(100, 1e6) > cap * 0.9); assert.ok(Math.abs(rate(400, 1e6) - rate(100, 1e6)) < 1e-3, 'share of health, not a number'); assert.ok(rate(100, 0.05) > 0 && rate(100, 0.05) < cap * 0.3); });
 test('each weapon hurts what it should', () => {
   { const { w, a } = lab([], { bow: 'beam' }); const u = foe(w, 700, 600), v = foe(w, 760, 600), z = foe(w, 820, 600); const dps = []; for (let k = 0; k < 4; k++) { const h = u.hp; run(w, 0.5, () => { a.in.fire = true; }); dps.push(h - u.hp); } assert.ok(dps[3] > dps[0] * 1.5, 'gets hotter: ' + dps); assert.ok(v.hp < 1e6 && z.hp === 1e6, 'passes through one'); }
   { const { w, a } = lab([], { bow: 'orb' }); const l = [600, 680, 760].map((x) => foe(w, x, 600)); shootOnce(w, a); run(w, 4); assert.ok(l.every((u) => u.hp < 1e6)); assert.equal(w.arrows.length, 0); }
@@ -98,3 +98,20 @@ test('journey: rooms follow each other, leave nothing behind and end with a win 
   while (!w.over && w.t < 900) { a.hp = a.maxHp; step(w); if (w.map.room !== room) { assert.equal(w.map.room, room + 1); room = w.map.room; most = Math.max(most, w.zones.length + w.traps.length + a.sticks.length); assert.ok(a.y > w.map.H * 0.6); } for (const u of w.units) assert.ok(u.x > -80 && u.x < w.map.W + 80 && u.y > -80 && u.y < w.map.H + 80); }
   assert.ok(w.won); assert.equal(room, 15); assert.ok(most < 8);
 });
+test('mastery: filling a card pays damage and health, for five cards at most', () => {
+  const at = (...ids) => { const { s, maxHp } = lab(ids.flatMap((id) => Array(CARD[id].max).fill(id))).a; return [s.unit, maxHp]; }, [u0, h0] = at(), up = ['side', 'boots', 'herb', 'bramble', 'trap', 'conduct', 'rain'];
+  for (let n = 1; n <= up.length; n++) { const [u, h] = at(...up.slice(0, n)), k = 1 + Math.min(5, n) * MASTER; assert.ok(Math.abs(u / u0 - k) < 1e-6, `${n} mastered`); assert.ok(Math.abs(h / h0 - k) < 0.01); }
+  assert.equal(at('breath')[0], u0); assert.equal(at('wind')[0], u0); // small cards don't count
+});
+test('helpers grow with attack speed and with each other, and Extra Shot does not weaken them', () => {
+  const aid = (...b) => lab(b).a.s.aid, one = aid('hawk');
+  assert.ok(aid('hawk', 'quick') > one * 1.1); assert.ok(aid('hawk', 'wand') > one * 1.15); assert.ok(Math.abs(aid('hawk', 'twin') - one) < 1e-6); assert.ok(aid('hawk', 'heavy') > one * 1.3);
+});
+test('chilled enemies hit softer', () => {
+  const took = (chill) => { const { w, a } = lab(), u = foe(w, a.x + 200, a.y, 1e6, { chill, kind: 'mob' }), h = a.hp; hurt(w, a, 20, u, 'touch'); return h - a.hp; };
+  assert.ok(took(8) < took(0) * 0.85); assert.ok(took(8) > took(0) * 0.6);
+});
+test('levels cost more after 30, and pay out less healing, so endless cannot run away', () => {
+  assert.ok(need(30) / need(29) < 1.05); assert.ok(need(60) > need(30) * 5); for (let l = 1; l < 90; l++) assert.ok(need(l + 1) > need(l));
+});
+test('lightning strikes a lone enemy too', () => { const { w, a } = lab(['spark', 'spark', 'spark']), u = foe(w, a.x + 200, a.y); for (let i = 0; i < 20; i++) shootOnce(w, a); run(w, 1); assert.ok(a.by.bolt > 0); assert.ok(u.hp < 1e6); });

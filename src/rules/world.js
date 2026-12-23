@@ -30,7 +30,7 @@ export const SWING = { arc: 118, wide: 12 }; // degrees
 export const PVP = 0.19; // a weapon's own `pvp` evens out how hard it is to land on someone who dodges
 const pvpOf = (w, a) => (w.pvp * (BOWS[a.bow].pvp || 1)) / (1 + Math.max(0, a.lvl - 5) * 0.09); // builds grow faster than health does, so duels stay duels late on
 export const REST = { after: 5, rate: 0.03 }; // arena only: recover when left alone
-const need = (lvl) => 16 + lvl * 10;
+const need = (lvl) => (16 + lvl * 10) * 1.045 ** Math.max(0, lvl - 30); // past level 30 each one takes longer, so endless can't run away
 export const LEVEL = { hp: 5, dmg: 0.03 }; // every level, on top of the card
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
@@ -92,24 +92,30 @@ function makeArcher(w, cfg, i) {
 }
 
 // Turn owned cards into numbers. Called only when a card is gained.
+// Helpers attack faster when you do, and each different one makes all of them stronger.
+export const AID = { rate: 0.8, each: 0.25 }, HELPERS = ['hawk', 'wand', 'ray', 'trap', 'sentry', 'thunder', 'rain'];
+// Filling every pip of a card masters it, which pays for sticking to a plan.
+export const MASTER = 0.15, MASTERS = 5, REGEN = 0.006;
+export const mastered = (c) => Math.min(MASTERS, Object.keys(c).filter((id) => CARD[id] && CARD[id].max > 2 && c[id] >= CARD[id].max).length);
 export function recompute(a) {
   const c = a.c, n = (id) => c[id] || 0, b = BOWS[a.bow];
   const s = (a.s = {});
   const type = (s.type = b.type), longM = 1 + n('long') * val('long').range;
-  const add = n('heavy') * val('heavy').dmg + n('pierce') * val('pierce').dmg + n('broad') * val('broad').dmg + n('undertow') * val('undertow').dmg + n('glass') * val('glass').dmg + n('giant') * val('giant').dmg + n('chill') * val('chill').dmg + n('siege') * val('siege').dmg;
-  let more = 0, mul = Math.pow(1 - val('twin').cut, n('twin')) * (1 + (a.lvl - 1) * LEVEL.dmg);
+  const add = n('heavy') * val('heavy').dmg + n('pierce') * val('pierce').dmg + n('broad') * val('broad').dmg + n('undertow') * val('undertow').dmg + n('glass') * val('glass').dmg + n('giant') * val('giant').dmg + n('chill') * val('chill').dmg + n('price') * val('price').dmg;
+  const cut = (s.cut = Math.pow(1 - val('twin').cut, n('twin'))); let mul = (n('siege') ? 1 + val('siege').dmg : 1) * cut * (1 + (a.lvl - 1) * LEVEL.dmg) * (1 + mastered(c) * MASTER);
   let fwd = 1 + (b.arrows || 0) + n('twin') * val('twin').n + n('price') * val('price').n;
   s.scatter = n('stormbow') > 0;
   if (s.scatter) fwd *= val('stormbow').mult;
   s.pierce = (b.pierce || 0) + n('pierce') * val('pierce').n + n('siege') * val('siege').pierce;
-  if (n('single')) { more += val('single').dmg + (fwd - 1) * val('single').per; fwd = 1; s.pierce += val('single').pierce; }
+  if (n('single')) { mul *= 1 + val('single').dmg + (fwd - 1) * val('single').per; fwd = 1; s.pierce += val('single').pierce; }
   if (n('flame')) mul *= 1 - val('flame').dmg;
   s.fwd = fwd;
-  s.dmg = b.dmg * (1 + add + more) * mul;
-  s.unit = s.dmg * (b.unit || 1); // "a normal hit"
+  s.dmg = b.dmg * (1 + add) * mul;
+  s.unit = (s.dmg / cut) * (b.unit || 1); // "a normal hit": Extra Shot splits your shots, not this
   s.ev = b.unit || 1; // shards made by events, not by hits
   s.bowMul = n('family') ? 1 - val('family').dmg : 1;
   s.rate = 1 + n('quick') * val('quick').spd + n('tail') * val('tail').dr;
+  s.aid = s.unit * s.rate ** AID.rate * (1 + AID.each * Math.max(0, HELPERS.reduce((k, id) => k + (n(id) ? 1 : 0), 0) - 1)); // what helpers and storms hit with
   s.draw = b.draw * (1 + n('siege') * val('siege').slow);
   s.speed = Math.min(1700, b.speed * longM);
   s.range = b.range * (type === 'glaive' ? 1 + n('long') * 0.15 : longM);
@@ -140,7 +146,7 @@ export function recompute(a) {
   s.bolts = val('spark').n + n('conduct') * val('conduct').n;
   s.boltMul = 1 + n('conduct') * val('conduct').dmg;
   a.r = 17 * (n('giant') ? 1 + val('giant').size : 1);
-  const mh = (100 + (a.lvl - 1) * LEVEL.hp) * (b.hp || 1) * (1 + n('hide') * val('hide').hp) * Math.pow(1 - val('glass').hp, n('glass')) * (n('giant') ? 1 + val('giant').hp : 1);
+  const mh = (100 + (a.lvl - 1) * LEVEL.hp) * (1 + mastered(c) * MASTER) * (b.hp || 1) * (1 + n('hide') * val('hide').hp) * Math.pow(1 - val('glass').hp, n('glass')) * (n('giant') ? 1 + val('giant').hp : 1);
   a.maxHp = Math.max(20, Math.round(mh));
   a.hp = Math.min(a.hp, a.maxHp);
 }
@@ -192,6 +198,7 @@ export function makeOffer(w, a) {
     if (nth === 0) pick((c) => c.start && !used.has(c.theme) && (k || !BOWS[a.bow].type || BOWS[a.bow].type === 'bow' || c.only), false);
     else if (nth < 3 && k === 1) pick((c) => c.start && rar(c), false);
     else if (k === size - 1 && a.noPow >= 2 && !offer.some((id) => CARD[id].pow)) pick((c) => c.pow && rar(c), false);
+    else if (nth > 3 && k === 1 && w.rng() < 0.75) { const n = offer.length; pick((c) => a.c[c.id] && rar(c), true); if (offer.length === n) pick(rar, true); } // usually more of something you have started
     else pick(rar, k === 0);
   }
   // Fall back to anything legal if a milestone ran out of rares.
@@ -209,7 +216,7 @@ export function gainXp(w, a, n) {
   a.xp += n;
   while (a.xp >= need(a.lvl)) {
     a.xp -= need(a.lvl); a.lvl++; a.pending++;
-    recompute(a); heal(a, a.maxHp * 0.14, 'level');
+    recompute(a); heal(a, a.maxHp * 0.14 * Math.min(1, 25 / a.lvl), 'level');
     if (w.fx) w.ev.push({ t: 'level', a });
     if (a.bot) { const of = makeOffer(w, a); if (of.length) takeCard(w, a, draftPick(w, a, of), of); else a.pending--; }
   }
@@ -397,7 +404,7 @@ function loose(w, a, power) {
 }
 // One attack, whatever the weapon: forward shots, then the extra directions.
 function volley(w, a, x, y, ang, mul, gen, power, extras, asBow = false) {
-  const s = a.s, c = a.c, type = asBow ? 'bow' : s.type, unseen = a.hidden > 0, D = (asBow ? s.unit : s.dmg) * mul;
+  const s = a.s, c = a.c, type = asBow ? 'bow' : s.type, unseen = a.hidden > 0, D = (asBow ? s.aid * s.cut : s.dmg) * mul;
   const range = (type === 'bow' && s.type !== 'bow' ? 620 : s.range) * (0.5 + 0.5 * power), sp = (type === 'bow' ? s.shardSpeed : s.speed) * (0.55 + 0.45 * power), base = { gen, range, speed: sp, unseen };
   const sb = c.shatterbow && type === 'bow' ? val('shatterbow').n : 0, cone = (val('stormbow').cone * Math.PI) / 180;
   let n = s.fwd, d0 = D, fold = 1; if (n > CAPS.volley) { fold = n / CAPS.volley; d0 *= fold; n = CAPS.volley; }
@@ -622,7 +629,7 @@ function situational(a, u, ar) {
   if (ar) {
     if (c.long) k += c.long * val('long').dmg * clamp((ar.age * ar.sp) / (ar.len || a.s.range), 0, 1);
     if (c.stormbow && !ar.gen) k += val('stormbow').near * clamp(1 - (ar.age * ar.sp) / a.s.range, 0, 1);
-    if (c.ghost && ar.passed) k += val('ghost').dmg;
+    if (c.ghost) k += val('ghost').dmg;
   }
   return Math.max(0.2, 1 + k);
 }
@@ -650,14 +657,14 @@ function arrowHit(w, a, u, base, gen, x, y, ang, ar, kind) {
     }
     if (s.spark && w.rng() < s.spark) {
       const seen = [u.id];
-      for (let i = 0; i < s.bolts; i++) { const t = nearest(w, u.x, u.y, val('spark').r, a.team, seen); if (!t) break; seen.push(t.id); bolt(w, a, u, t, base * val('spark').f, gen + 1); }
+      for (let i = 0; i < s.bolts; i++) { const t = nearest(w, u.x, u.y, val('spark').r, a.team, seen); if (!t) { if (u.alive) bolt(w, a, null, u, base * val('spark').f, gen + 1); break; } seen.push(t.id); bolt(w, a, u, t, base * val('spark').f, gen + 1); } // nobody else near: it strikes the same enemy
     }
     if (c.blast) blast(w, a, x, y, val('blast').r + (c.blast - 1) * val('blast').dr, raw * c.blast * val('blast').f, gen + 1);
   }
 
 }
 function flash(w, a, u) {
-  if (!u.alive || u.burn < a.s.unit * val('flash').at) return;
+  if (!u.alive || u.burn < a.s.unit * a.s.cut * val('flash').at) return;
   const d = u.burn * (1 + a.c.flash * val('flash').mult); u.burn = 0.4;
   if (w.fx) w.ev.push({ t: 'flash', x: u.x, y: u.y, own: a });
   hurt(w, u, d, a, 'fire', 1); u.burn = 0;
@@ -696,11 +703,12 @@ export function hurt(w, u, d, by, kind, gen = 0, crit = false) {
   if (u.kind === 'archer' && by && by.kind === 'archer') d *= pvpOf(w, by);
   if (u.c && u.c.stand && u.still > val('stand').wait && kind !== 'storm') d *= 1 - val('stand').guard;
   if (u.s && u.s.guard && kind !== 'storm') d *= 1 - u.s.guard;
+  if (by && by !== u && by.chill > 0) d *= 1 - by.chill * val('chill').soft; // cold hands hit softer
   const real = Math.min(d, u.hp); u.hp -= d; u.flash = 0.09; u.lastBy = by || u.lastBy;
   if (u.kind === 'archer') { u.taken += real; u.hurtT = 0; }
   if (by && by.kind === 'archer') { by.dealt += real; if (by.c.leech) by.leechRaw += real * val('leech').f * by.c.leech; by.by[kind] = (by.by[kind] || 0) + real; if (d > by.best) by.best = d; }
   if (w.fx) w.ev.push({ t: 'hit', x: u.x, y: u.y, d, u, by, kind, crit });
-  if (u.c && u.c.bramble && u.brambleT <= 0 && kind !== 'storm' && u.hp > 0) { u.brambleT = val('bramble').cd; shards(w, u, u.c.bramble * val('bramble').n, u.x, u.y, w.rng() * 6, TAU, 1, { mul: u.s.ev }); }
+  if (u.c && u.c.bramble && u.brambleT <= 0 && kind !== 'storm' && u.hp > 0) { u.brambleT = val('bramble').cd; shards(w, u, u.c.bramble * val('bramble').n, u.x, u.y, w.rng() * 6, TAU, 1, { mul: u.s.ev * (u.maxHp / 100) ** val('bramble').grow }); }
   if (u.hp <= 0) die(w, u, by || (kind === 'storm' ? null : u.lastBy), kind, gen);
   return real;
 }
@@ -719,7 +727,7 @@ function die(w, u, by, kind, gen) {
   else { if (a) { a.straw++; gainXp(w, a, u.xp || 0); } mobDied(w, u, a); }
   if (a) {
     const c = a.c, g = Math.max(1, gen + 1);
-    if (c.pod) shards(w, a, c.pod * val('pod').n, u.x, u.y, w.rng() * 6, TAU, g, { skipId: u.id, mul: a.s.ev });
+    if (c.pod) shards(w, a, c.pod * val('pod').n, u.x, u.y, w.rng() * 6, TAU, g, { skipId: u.id, mul: a.s.ev * val('pod').mul });
     if (c.shatter && u.chill > 0) { if (w.fx) w.ev.push({ t: 'iceburst', x: u.x, y: u.y, r: val('shatter').r, own: a }); blast(w, a, u.x, u.y, val('shatter').r, u.maxHp * val('shatter').f * c.shatter * (u.kind === 'archer' ? 0.5 : 1), g, 'frost'); }
     if (c.wildfire && u.burn > 0) {
       const add = u.burn * 0.5 + a.s.unit * val('wildfire').f * c.wildfire * a.s.fire;
@@ -755,6 +763,7 @@ function stepArcher(w, a) {
   if (a.swing > 0) a.swing -= DT;
   if (a.leechRaw > 0 && w.tick % 15 === 0) { const cap = a.maxHp * (val('leech').base + val('leech').cap * c.leech) * 0.25; heal(a, cap * (1 - Math.exp(-a.leechRaw / cap)), 'leech'); a.leechRaw = 0; } // the more it heals, the less each extra bit adds
   if (a.dashes < s.dashes) { a.dashCd -= DT; if (a.dashCd <= 0) { a.dashes++; a.dashCd = a.dashes < s.dashes ? s.dashCd : 0; } } else a.dashCd = 0;
+  if (w.mode === 'siege') heal(a, REGEN * a.maxHp * DT, 'rest'); // everyone mends a little, so healing cards help without being required
   if (c.herb) heal(a, c.herb * val('herb').r * a.maxHp * DT, 'herb');
   if (w.mode === 'arena' && a.hurtT > REST.after) heal(a, a.maxHp * REST.rate * DT, 'rest');
   if (c.shell && !a.shell && (a.shellT -= DT) <= 0) { a.shell = true; if (w.fx) w.ev.push({ t: 'shellup', a }); }
@@ -787,19 +796,19 @@ function stepArcher(w, a) {
   // things that belong to this archer
   if (c.thunder && (a.cloudT -= DT) <= 0) { // the toughest enemy in reach
     let t = null; near(w, a.x, a.y, val('thunder').r, a.team, (u) => { if (u.kind !== 'decoy' && (!t || u.hp > t.hp)) t = u; });
-    if (t) { a.cloudT = val('thunder').every; bolt(w, a, null, t, s.unit * val('thunder').f * c.thunder, 1); } else a.cloudT = 0.2;
+    if (t) { a.cloudT = val('thunder').every; bolt(w, a, null, t, s.aid * val('thunder').f * c.thunder, 1); } else a.cloudT = 0.2;
   }
   if (c.rain && (a.rainT -= DT) <= 0) {
     let best = null, bn = 0; near(w, a.x, a.y, 480, a.team, (u) => { let n = 1 + (u.boss ? 3 : 0); for (const v of w.units) if (v !== u && v.alive && v.team === u.team && v.kind === u.kind && Math.abs(v.x - u.x) < 105 && Math.abs(v.y - u.y) < 105) n++; if (n > bn) { bn = n; best = u; } });
-    if (best) { a.rainT = val('rain').every / s.rate ** 0.5; w.rains.push({ own: a, x: best.x, y: best.y, r: val('rain').r, t: 0.45, n: val('rain').n, dmg: s.unit * val('rain').f * c.rain }); } else a.rainT = 0.3;
+    if (best) { a.rainT = val('rain').every; w.rains.push({ own: a, x: best.x, y: best.y, r: val('rain').r, t: 0.45, n: val('rain').n, dmg: s.aid * val('rain').f * c.rain }); } else a.rainT = 0.3;
   }
   if (c.wand && (a.wandT -= DT) <= 0) {
-    const t = nearest(w, a.x, a.y, 460, a.team); if (t) { a.wandT = val('wand').every / (1 + (c.wand - 1) * 0.6); spawnArrow(w, a, { x: a.x, y: a.y, ang: Math.atan2(t.y - a.y, t.x - a.x), dmg: s.unit * val('wand').f, gen: 1, orb: true, size: val('wand').r, speed: 230, range: 430, pierce: 999 }); if (w.fx) w.ev.push({ t: 'orb', a }); } else a.wandT = 0.2;
+    const t = nearest(w, a.x, a.y, 460, a.team); if (t) { a.wandT = val('wand').every / (1 + (c.wand - 1) * 0.6); spawnArrow(w, a, { x: a.x, y: a.y, ang: Math.atan2(t.y - a.y, t.x - a.x), dmg: s.aid * val('wand').f, gen: 1, orb: true, size: val('wand').r, speed: 230, range: 430, pierce: 999 }); if (w.fx) w.ev.push({ t: 'orb', a }); } else a.wandT = 0.2;
   }
   if (c.ray) {
     if (a.rayOn > 0) {
       a.rayOn -= DT; const t = nearest(w, a.x, a.y, 470, a.team); if (t) a.rayAng += clamp(angDiff(a.rayAng, Math.atan2(t.y - a.y, t.x - a.x)), -5 * DT, 5 * DT);
-      if ((a.rayTick -= DT) <= 0) { a.rayTick = 1 / 6; castRay(w, a, a.x, a.y, a.rayAng, s.unit * val('ray').f * c.ray, { gen: 1, plain: true, pierce: 99, range: 470 }); }
+      if ((a.rayTick -= DT) <= 0) { a.rayTick = 1 / 6; castRay(w, a, a.x, a.y, a.rayAng, s.aid * val('ray').f * c.ray, { gen: 1, plain: true, pierce: 99, range: 470 }); }
     } else if ((a.rayT -= DT) <= 0) { const t = nearest(w, a.x, a.y, 440, a.team); if (t) { a.rayAng = Math.atan2(t.y - a.y, t.x - a.x); a.rayOn = val('ray').t; a.rayTick = 0; a.rayT = val('ray').every; if (w.fx) w.ev.push({ t: 'ray', a }); } else a.rayT = 0.2; }
   }
   if (c.hawk) hawks(w, a);
@@ -830,7 +839,7 @@ function hawks(w, a) {
     if (!h.tgt && (h.t -= DT) <= 0) { let bd = 1e12; near(w, a.x, a.y, v.r, a.team, (u, dx, dy) => { if (u.inv > 0 || u.kind === 'decoy' || a.hawks.some((q) => q !== h && q.tgt === u)) return; const d = dx * dx + dy * dy - (u.mob === 'needle' || u.mob === 'bell' ? 90000 : 0); if (d < bd) { bd = d; h.tgt = u; } }); if (!h.tgt) h.t = 0.2; else if (w.fx) w.ev.push({ t: 'dive', x: h.x, y: h.y, own: a }); }
     if (h.tgt) { tx = h.tgt.x; ty = h.tgt.y; sp = 760; } else { const q = w.t * 2.1 + (i / n) * TAU; tx = a.x + Math.cos(q) * 78; ty = a.y + Math.sin(q) * 60; sp = 430; }
     const dx = tx - h.x, dy = ty - h.y, d = Math.hypot(dx, dy) || 1, s = Math.min(d, sp * DT); h.x += (dx / d) * s; h.y += (dy / d) * s; h.ang += clamp(angDiff(h.ang, d > 4 ? Math.atan2(dy, dx) : h.ang), -0.25, 0.25);
-    if (h.tgt && d < h.tgt.r + 12) { const u = h.tgt; h.tgt = null; h.t = v.every; arrowHit(w, a, u, a.s.unit * v.f, 1, h.x, h.y, h.ang, null, 'hawk'); }
+    if (h.tgt && d < h.tgt.r + 12) { const u = h.tgt; h.tgt = null; h.t = v.every; arrowHit(w, a, u, a.s.aid * v.f, 1, h.x, h.y, h.ang, null, 'hawk'); }
   });
 }
 function stepCommon(w, u) {
@@ -904,7 +913,7 @@ export function step(w) {
     w.zones = w.zones.filter((z) => z.t > 0);
   }
   if (w.traps.length) {
-    for (const t of w.traps) { t.t -= DT; t.arm -= DT; const a = t.own; if (!a.alive) t.t = 0; if (t.arm > 0 || t.t <= 0) continue; let hit = null; near(w, t.x, t.y, 14, a.team, (u) => { if (!u.flies && !(u.inv > 0)) hit = u; }); if (hit) { t.t = 0; hurt(w, hit, a.s.unit * val('trap').f, a, 'trap', 1); shards(w, a, val('trap').n, t.x, t.y, w.rng() * 6, TAU, 1, { skipId: hit.id, mul: a.s.ev }); } }
+    for (const t of w.traps) { t.t -= DT; t.arm -= DT; const a = t.own; if (!a.alive) t.t = 0; if (t.arm > 0 || t.t <= 0) continue; let hit = null; near(w, t.x, t.y, 14, a.team, (u) => { if (!u.flies && !(u.inv > 0)) hit = u; }); if (hit) { t.t = 0; hurt(w, hit, a.s.aid * val('trap').f, a, 'trap', 1); shards(w, a, val('trap').n, t.x, t.y, w.rng() * 6, TAU, 1, { skipId: hit.id, mul: a.s.ev }); } }
     w.traps = w.traps.filter((t) => t.t > 0);
   }
   if (w.rains.length) {

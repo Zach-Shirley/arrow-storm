@@ -29,6 +29,7 @@ try {
     await p.waitForTimeout(900);
     await shot('menu');
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('#ov').scrollWidth <= innerWidth), `${v.n}: no sideways scrolling`);
+    ok(await p.evaluate(() => { const q = (s) => document.querySelector(s).getBoundingClientRect().bottom; return q('.home .go') <= innerHeight && q('.home .weapons') <= innerHeight && ![...document.querySelectorAll('.home button')].some((b) => /locked/.test(b.textContent)); }), `${v.n}: Play, mode and weapon are all on the first screen`);
     await tap('[data-mode=siege]');
     await tap('[data-a=play]');
     await p.waitForSelector('.card'); await p.waitForTimeout(500); await shot('first'); ok((await p.$$('.card')).length === 3, `${v.n}: a free first upgrade`);
