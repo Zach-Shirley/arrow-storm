@@ -4,7 +4,7 @@ import { groundAt, WATER, TERRAIN, ROOMS } from './maps.js';
 
 export const SIEGE_DIFF = {
   easy: { name: 'Calm', hp: 0.72, dmg: 0.6, text: 'Enemies have 28% less health and deal 40% less damage.' },
-  medium: { name: 'Steady', hp: 1, dmg: 1, text: 'The standard siege.' },
+  medium: { name: 'Steady', hp: 1, dmg: 1, text: 'Enemies at full strength.' },
   hard: { name: 'Fierce', hp: 1.5, dmg: 1.6, text: 'Enemies have 50% more health and deal 60% more damage.' },
 };
 export const LAST_WAVE = 15;
