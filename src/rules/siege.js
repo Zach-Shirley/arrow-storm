@@ -28,8 +28,8 @@ export const BOSSES = {
 const bossFor = (n) => (n % 5 ? null : ['king', 'bullseye', 'crowmother'][(n / 5) % 3]);
 // Endless gets harder in five ways at once, not only by health: health, damage, speed (with a ceiling you can still outrun),
 // numbers, and three new tricks that each announce themselves first.
-export const waveScale = (n) => (1 + (n - 1) * 0.14 + Math.max(0, n - 4) ** 1.8 * 0.05) * 1.075 ** Math.max(0, n - LAST_WAVE);
-export const dmgScale = (n) => 1 + (n - 1) * 0.075 + Math.max(0, n - LAST_WAVE) ** 1.7 * 0.028;
+export const waveScale = (n) => (1 + (n - 1) * 0.14 + Math.max(0, n - 4) ** 1.8 * 0.05) * 1.15 ** Math.max(0, n - LAST_WAVE);
+export const dmgScale = (n) => 1 + (n - 1) * 0.075 + Math.max(0, n - LAST_WAVE) ** 1.8 * 0.035;
 export const speedScale = (n) => 1 + Math.min(0.75, (n - 1) * 0.01 + Math.max(0, n - LAST_WAVE) * 0.017);
 export const TOP_SPEED = { walk: 178, fly: 250 }; // you run at 225 and dodge at 820
 export const TRICKS = { elite: 8, leap: 18, volley: 23 }; // first wave of each
@@ -39,7 +39,7 @@ export function startSiege(w) {
   w.wave = 0; w.gap = 1.6; w.queue = []; w.spawnT = 0; w.tele = []; w.won = false; w.endless = false; w.boss = null; w.waveT = 0; w.waveLog = []; w.volleyT = 6;
 }
 export function waveList(n, rng) {
-  const out = []; let budget = 6 + n * 2.3 + Math.max(0, n - LAST_WAVE) * 1.2; const boss = bossFor(n); if (boss) budget *= 0.42;
+  const out = []; let budget = 6 + n * 2.3 + Math.max(0, n - LAST_WAVE) * 2; const boss = bossFor(n); if (boss) budget *= 0.42;
   const kinds = Object.keys(MOBS).filter((k) => MOBS[k].from <= n);
   const fresh = kinds.filter((k) => MOBS[k].from === n);
   for (const k of fresh) for (let i = 0; i < 2; i++) { out.push(k); budget -= MOBS[k].cost; }
@@ -54,7 +54,7 @@ export function waveList(n, rng) {
 }
 function spawnMob(w, kind, x, y, boss, small) {
   const b = boss ? BOSSES[kind] : MOBS[kind], D = SIEGE_DIFF[w.diff], sc = waveScale(w.wave), T = w.tune.mobHp || 1;
-  const cyc = boss && w.wave > LAST_WAVE ? 1 + (w.wave - LAST_WAVE) * 0.25 : 1;
+  const cyc = boss && w.wave > LAST_WAVE ? 1 + (w.wave - LAST_WAVE) * 0.05 : 1;
   const hp = b.hp * D.hp * T * (boss ? cyc * (w.wave > LAST_WAVE ? waveScale(w.wave) / waveScale(LAST_WAVE) : 1) : sc);
   const el = !boss && !small && w.wave >= TRICKS.elite && w.rng() < Math.min(0.16, 0.05 + (w.wave - TRICKS.elite) * 0.006), E = el ? ELITE : { hp: 1, dmg: 1, r: 1, xp: 1 }, sp = b.spd * (0.92 + w.rng() * 0.16) * speedScale(w.wave);
   const u = mkUnit(w, { kind: 'mob', mob: kind, boss: !!boss, elite: el, name: b.name, x, y, r: b.r * E.r, hp: hp * E.hp, maxHp: hp * E.hp,
@@ -87,8 +87,9 @@ export function stepSiege(w) {
   } else {
     let mobs = 0; for (const u of w.units) if (u.kind === 'mob' && u.alive) mobs++;
     if (w.queue.length && (w.spawnT -= DT) <= 0 && mobs < 70) {
-      w.spawnT = mobs < 4 ? 0.15 : Math.max(0.22, 1.0 - w.wave * 0.045); const k = w.queue.shift();
-      const [x, y] = edge(w); for (let i = 0; i < 1 + (k === 'crow' ? 2 : 0) && (i === 0 || w.queue[0] === 'crow'); i++) { if (i) w.queue.shift(); spawnMob(w, k, x + i * 26, y + i * 18); }
+      w.spawnT = mobs < 4 ? 0.15 : Math.max(0.22, 1.0 - w.wave * 0.045); 
+      for (let g = Math.min(5, 1 + (Math.max(0, w.wave - LAST_WAVE) / 7 | 0)); g > 0 && w.queue.length; g--) { const k = w.queue.shift(); // late waves arrive from several sides at once
+      const [x, y] = edge(w); for (let i = 0; i < 1 + (k === 'crow' ? 2 : 0) && (i === 0 || w.queue[0] === 'crow'); i++) { if (i) w.queue.shift(); spawnMob(w, k, x + i * 26, y + i * 18); } }
     }
     // Stalling is not a plan: slow waves overlap, and the last one gets angrier.
     if (!w.queue.length && mobs && w.waveT > WAVE_MAX && w.wave % 5 && (w.wave + 1) % 5) { w.waveLog.push({ n: w.wave, t: w.waveT, hp: p.hp / p.maxHp }); w.gap = 0.01; return; }
@@ -101,7 +102,7 @@ export function stepSiege(w) {
   }
   // From wave 23, volleys drop out of the sky. Every one is marked on the ground for a full second first.
   if (w.wave >= TRICKS.volley && w.gap <= 0 && p.alive && (w.volleyT -= DT) <= 0) {
-    w.volleyT = Math.max(4.2, 8 - (w.wave - TRICKS.volley) * 0.18); const n = Math.min(6, 3 + ((w.wave - TRICKS.volley) / 6 | 0)), D = 12 * SIEGE_DIFF[w.diff].dmg * dmgScale(w.wave);
+    w.volleyT = Math.max(2.6, 7 - (w.wave - TRICKS.volley) * 0.18); const n = Math.min(8, 3 + ((w.wave - TRICKS.volley) / 5 | 0)), D = 12 * SIEGE_DIFF[w.diff].dmg * dmgScale(w.wave);
     for (let i = 0; i < n; i++) { const a = w.rng() * TAU, d = i ? 90 + w.rng() * 190 : 0; w.tele.push({ x: clamp(p.x + p.vx * 0.5 + Math.cos(a) * d, 30, w.map.W - 30), y: clamp(p.y + p.vy * 0.5 + Math.sin(a) * d, 30, w.map.H - 30), r: 74, dmg: D, by: null, sky: true, t: 1.05 + i * 0.09, t0: 1.05 + i * 0.09 }); }
   }
   for (const z of w.tele) {
