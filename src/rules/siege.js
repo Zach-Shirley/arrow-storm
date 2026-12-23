@@ -28,7 +28,7 @@ export const BOSSES = {
 const bossFor = (n) => (n % 5 ? null : ['king', 'bullseye', 'crowmother'][(n / 5) % 3]);
 // Endless gets harder in five ways at once, not only by health: health, damage, speed (with a ceiling you can still outrun),
 // numbers, and three new tricks that each announce themselves first.
-export const waveScale = (n) => (1 + (n - 1) * 0.14 + Math.max(0, n - 4) ** 1.8 * 0.05) * 1.15 ** Math.max(0, n - LAST_WAVE);
+export const waveScale = (n) => (1 + (n - 1) * 0.14 + Math.max(0, n - 4) ** 1.8 * 0.05) * 1.15 ** Math.max(0, n - LAST_WAVE) * 1.1 ** Math.max(0, n - 38); // past wave 38 it pulls away from even the best build
 export const dmgScale = (n) => 1 + (n - 1) * 0.075 + Math.max(0, n - LAST_WAVE) ** 1.8 * 0.035;
 export const speedScale = (n) => 1 + Math.min(0.75, (n - 1) * 0.01 + Math.max(0, n - LAST_WAVE) * 0.017);
 export const TOP_SPEED = { walk: 178, fly: 250 }; // you run at 225 and dodge at 820

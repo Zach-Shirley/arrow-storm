@@ -13,22 +13,22 @@ export const CAPS = { arrows: 64, soft: 30, volley: 7, zones: 10, sticks: 18, tr
 
 // type: how the weapon behaves. unit: what "a normal hit" is worth compared with one shot, so effects suit fast and slow weapons alike.
 export const BOWS = {
-  long: { type: 'bow', name: 'Longbow', text: 'Balanced and accurate. The all-rounder.', dmg: 20, draw: 0.6, speed: 780, range: 640 },
+  long: { type: 'bow', name: 'Longbow', text: 'Balanced and accurate. The all-rounder.', dmg: 20, draw: 0.6, speed: 780, range: 640, pvp: 1.1 },
   short: { type: 'bow', name: 'Shortbow', text: 'Fast and light. Shorter reach, and you run faster.', dmg: 14, draw: 0.37, speed: 740, range: 560, mv: 1.08, unit: 1.4, lock: 'short' },
-  cross: { type: 'bow', name: 'Crossbow', text: 'Slow and heavy. Bolts pass through one enemy.', dmg: 33, draw: 1.1, speed: 980, range: 680, pierce: 1, unit: 0.65, lock: 'cross' },
+  cross: { type: 'bow', name: 'Crossbow', text: 'Slow and heavy. Bolts pass through one enemy.', dmg: 33, draw: 1.1, speed: 980, range: 680, pierce: 1, unit: 0.65, pvp: 0.68, lock: 'cross' },
   twin: { type: 'bow', name: 'Twin Bow', text: 'Two lighter arrows side by side.', dmg: 13, draw: 0.66, speed: 740, range: 600, arrows: 1, unit: 1.5, lock: 'twin' },
-  curve: { type: 'bow', name: 'Curved Bow', text: 'Arrows fly back to you. Shorter reach.', dmg: 19, draw: 0.6, speed: 740, range: 540, ret: 1, lock: 'curve' },
-  beam: { type: 'beam', name: 'Sun Staff', text: 'Hold a beam on an enemy and it gets hotter and hotter. Best against big targets.', dmg: 5.2, draw: 0.16, speed: 760, range: 430, pierce: 1, unit: 3.8, pvp: 0.72 },
-  orb: { type: 'orb', name: 'Orb Wand', text: 'Slow orbs roll through everyone, then explode. Best against crowds.', dmg: 11, draw: 1.05, speed: 215, range: 470, unit: 1.8, pvp: 1.9 },
-  glaive: { type: 'glaive', name: 'Glaive', text: 'Wide swings that hit everyone close and cut shots out of the air. You are tougher.', dmg: 24, draw: 0.5, speed: 760, range: 112, unit: 0.85, hp: 1.3, guard: 0.15, pvp: 1.3 },
+  curve: { type: 'bow', name: 'Curved Bow', text: 'Arrows fly back to you. Shorter reach.', dmg: 19, draw: 0.6, speed: 740, range: 540, ret: 1, pvp: 0.8, lock: 'curve' },
+  beam: { type: 'beam', name: 'Sun Staff', text: 'Hold a beam on an enemy and it gets hotter and hotter. Best against big targets.', dmg: 5.2, draw: 0.16, speed: 760, range: 430, pierce: 1, unit: 3.8, pvp: 0.98 },
+  orb: { type: 'orb', name: 'Orb Wand', text: 'Slow orbs roll through everyone, then explode. Best against crowds.', dmg: 11, draw: 1.05, speed: 215, range: 470, unit: 1.8, pvp: 2.7 },
+  glaive: { type: 'glaive', name: 'Glaive', text: 'Wide swings that hit everyone close and cut shots out of the air. You are tougher.', dmg: 26, draw: 0.5, speed: 760, range: 112, unit: 0.85, hp: 1.4, guard: 0.25, pvp: 2.1 },
 };
 export const HEAT = { t: 1.5, max: 1.3 }; // a beam held on one enemy
 export const ORB = { r: 25, every: 0.24, end: 2, endR: 92 };
 export const SWING = { arc: 118, wide: 12 }; // degrees
 
 // Archers take less damage from each other than straw does, so fights last long enough to dodge in.
-export const PVP = 0.22; // a weapon's own `pvp` evens out how hard it is to land on someone who dodges
-const pvpOf = (w, a) => w.pvp * (BOWS[a.bow].pvp || 1);
+export const PVP = 0.19; // a weapon's own `pvp` evens out how hard it is to land on someone who dodges
+const pvpOf = (w, a) => (w.pvp * (BOWS[a.bow].pvp || 1)) / (1 + Math.max(0, a.lvl - 5) * 0.09); // builds grow faster than health does, so duels stay duels late on
 export const REST = { after: 5, rate: 0.03 }; // arena only: recover when left alone
 const need = (lvl) => 16 + lvl * 10;
 export const LEVEL = { hp: 5, dmg: 0.03 }; // every level, on top of the card
