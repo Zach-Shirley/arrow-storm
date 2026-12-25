@@ -47,6 +47,7 @@ Hold the right three cards and the build gets a name, a look of its own and a pa
 | Dodge | Space, Shift or right click | Dodge button |
 | Pick a card | Click, or 1 to 4 | Tap |
 | Pause, mute, restart | P, M, R | Buttons |
+| Full screen | Button on the menu and pause screen | Not offered |
 
 ## How cards combine
 

@@ -99,7 +99,7 @@ function menu() {
   ${type === 'bow' && mine.length > 1 ? `<div class="row bows">${mine.map(([k, m]) => `<button class="${save.bow === k ? 'on' : ''}" data-bow="${k}">${m.name}</button>`).join('')}</div>` : ''}<p class="small dim about">${BOWS[save.bow].text}</p>
   <div class="begin">${diffs}<div class="row">${sr ? `<button class="on" data-a="resume">Continue ${sr.journey ? roomName(sr.wave + 1) : `wave ${sr.wave + 1}`}</button>` : ''}<button class="go" data-a="play">Play</button></div></div>
   <p class="small dim about">${save.mode === 'arena' ? 'Rivals: ' : ''}${D[save.diff].text}${b !== undefined ? ` Your best: ${save.mode === 'arena' ? `place ${b}` : `${b} ${save.mode === 'journey' ? 'rooms' : 'waves'}`}.` : ''}</p>
-  </div><div class="row c foot"><button data-a="help">How to play</button><button data-a="place">${save.mode === 'journey' ? 'Cloak' : 'Map and cloak'}</button><button data-a="codex">Upgrades</button><button data-a="book">Combos</button><button data-a="feats">Feats</button><button data-a="set">Settings</button></div></div>`);
+  </div><div class="row c foot"><button data-a="help">How to play</button><button data-a="place">${save.mode === 'journey' ? 'Cloak' : 'Map and cloak'}</button><button data-a="codex">Upgrades</button><button data-a="book">Combos</button><button data-a="feats">Feats</button><button data-a="set">Settings</button>${fullBtn()}</div></div>`);
 }
 function place() { // where you fight and what you wear
   const un = unlockedKeys(); state = 'place';
@@ -118,11 +118,17 @@ function book() { const nm = (id) => CARD[id].name; show('shade', `<div class="p
 function feats() { show('shade', `<div class="panel"><h2>Feats</h2><p class="dim">Feats unlock new bows, cards, a map and cloaks. None of them make you stronger outright.</p><div class="list">${FEATS.map((f) => `<div class="it ${save.feats[f.id] ? 'done' : ''}"><div><b>${f.name}</b><br>${f.text}<br><span class="dim">${save.feats[f.id] ? 'Unlocked' : 'Unlocks'} ${f.gives}</span></div></div>`).join('')}</div>${back}</div>`); }
 function settings() { const s = save.set, c = (k, t) => `<label class="opt">${t}<input type="checkbox" data-set="${k}" ${s[k] ? 'checked' : ''}></label>`; show('shade', `<div class="panel" style="max-width:480px"><h2>Settings</h2>${c('mute', 'Mute all sound')}<label class="opt">Volume<input type="range" min="0" max="1" step="0.05" value="${s.vol}" data-set="vol"></label>${c('auto', 'Auto-aim and shoot at the nearest target')}${c('nums', 'Show damage numbers')}${c('shake', 'Screen shake')}${c('flash', 'Bright flashes')}${c('exact', 'Show exact numbers on cards')}<div class="row" style="margin-top:14px"><button class="on" data-a="back">Back</button><button data-a="wipe">Erase all progress</button></div></div>`); }
 function pause() { if (state !== 'play') return; state = 'pause'; keys.clear(); mouse.down = false; st.l = st.r = null; drawSticks(); quiet(true); pausePanel(); }
-function pausePanel() { show('shade', `<div class="panel"><h2>Paused</h2><div class="row"><button class="go" data-a="resumeplay">Resume</button><button data-a="set">Settings</button><button data-a="help">How to play</button><button data-a="again">Restart</button><button data-a="menu">Quit to menu</button></div>${w.mode === 'siege' && save.siegeRun ? `<p class="small dim">Quitting keeps your progress up to ${w.journey ? `the end of ${roomName(save.siegeRun.wave)}` : `the end of wave ${save.siegeRun.wave}`}.</p>` : ''}<h3>Your build</h3><div class="row" style="margin-bottom:8px"><button data-a="exact">${save.set.exact ? 'Hide numbers' : 'Show numbers'}</button></div>${combosOf(me.c).map((k) => `<div class="combo" style="--t:${THEMES[k.theme].color}"><b>${k.name}</b> ${k.text}</div>`).join('')}${buildList(me)}</div>`); }
+// The window lost focus, as when you click on a second monitor. One click anywhere carries on, so the click that brings you back can't land on Restart or Quit.
+function leave() { if (state !== 'play') return; pause(); show('shade away', '<div class="panel"><h2>Paused</h2><p>You switched to another window. Click anywhere to continue.</p><div class="row c"><button class="go" data-a="resumeplay">Continue</button><button data-a="pausemenu">Pause menu</button></div></div>'); $('[data-a=resumeplay]').focus({ preventScroll: true }); }
+// Full screen is for the desktop. Phones keep the browser as it is.
+const canFull = !touchFirst && !!document.fullscreenEnabled, fullName = () => (document.fullscreenElement ? 'Leave full screen' : 'Full screen'), fullBtn = () => (canFull ? `<button data-a="full">${fullName()}</button>` : ''); let leftFull = -1e9;
+function toggleFull() { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); }
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { leftFull = performance.now(); pause(); } for (const b of ov.querySelectorAll('[data-a=full]')) b.textContent = fullName(); });
+function pausePanel() { show('shade', `<div class="panel"><h2>Paused</h2><div class="row"><button class="go" data-a="resumeplay">Resume</button><button data-a="set">Settings</button>${fullBtn()}<button data-a="help">How to play</button><button data-a="again">Restart</button><button data-a="menu">Quit to menu</button></div>${w.mode === 'siege' && save.siegeRun ? `<p class="small dim">Quitting keeps your progress up to ${w.journey ? `the end of ${roomName(save.siegeRun.wave)}` : `the end of wave ${save.siegeRun.wave}`}.</p>` : ''}<h3>Your build</h3><div class="row" style="margin-bottom:8px"><button data-a="exact">${save.set.exact ? 'Hide numbers' : 'Show numbers'}</button></div>${combosOf(me.c).map((k) => `<div class="combo" style="--t:${THEMES[k.theme].color}"><b>${k.name}</b> ${k.text}</div>`).join('')}${buildList(me)}</div>`); }
 function resume() { if (state !== 'pause') return; hide(); state = 'play'; lastT = performance.now(); acc = 0; quiet(false); }
 let wipeArm = false;
 ov.addEventListener('click', (e) => {
-  const b = e.target.closest('button'); if (!b || b.disabled) return; unlockAudio(); const d = b.dataset; if (d.card) return choose(d.card);
+  const b = e.target.closest('button'); if (!b && ov.classList.contains('away')) { unlockAudio(); return resume(); } if (!b || b.disabled) return; unlockAudio(); const d = b.dataset; if (d.card) return choose(d.card);
   play('click', 0.4);
   if (d.mode) save.mode = d.mode; else if (d.diff) save.diff = d.diff; else if (d.map) save.map = d.map; else if (d.bow) save.bow = d.bow; else if (d.cloak) save.cloak = +d.cloak;
   else {
@@ -132,7 +138,7 @@ ov.addEventListener('click', (e) => {
       case 'resume': { const r = save.siegeRun; save.bow = r.bow; return start({ mode: r.journey ? 'journey' : 'siege', map: r.map, diff: r.diff, resume: r }); }
       case 'endless': hide(); w.over = false; w.endless = true; w.won = false; w.gap = 2; state = 'play'; lastT = performance.now(); acc = 0; return toast('No more days off', w.journey ? 'The rooms never end.' : 'The waves keep growing.', 3);
       case 'menu': quiet(false); if (state === 'pause' && w.mode === 'arena') save.runs++; w = null; me = null; store(); return menu();
-      case 'resumeplay': return resume(); case 'reroll': return reroll(); case 'exact': { save.set.exact = !save.set.exact; store(); if (state === 'draft') { const at = offerAt; paintDraft(); offerAt = at; } else { const top = ov.scrollTop; ov.classList.toggle('exact', save.set.exact); for (const q of ov.querySelectorAll('[data-a=exact]')) q.textContent = save.set.exact ? 'Hide numbers' : 'Show numbers'; ov.scrollTop = top; } return; } case 'place': backTo = 'menu'; return place(); case 'help': return sub(help); case 'codex': return sub(codex); case 'feats': return sub(feats); case 'book': return sub(book); case 'set': wipeArm = false; return sub(settings);
+      case 'resumeplay': return resume(); case 'pausemenu': return pausePanel(); case 'full': return toggleFull(); case 'reroll': return reroll(); case 'exact': { save.set.exact = !save.set.exact; store(); if (state === 'draft') { const at = offerAt; paintDraft(); offerAt = at; } else { const top = ov.scrollTop; ov.classList.toggle('exact', save.set.exact); for (const q of ov.querySelectorAll('[data-a=exact]')) q.textContent = save.set.exact ? 'Hide numbers' : 'Show numbers'; ov.scrollTop = top; } return; } case 'place': backTo = 'menu'; return place(); case 'help': return sub(help); case 'codex': return sub(codex); case 'feats': return sub(feats); case 'book': return sub(book); case 'set': wipeArm = false; return sub(settings);
       case 'back': store(); return backTo === 'pause' ? pausePanel() : menu();
       case 'wipe': if (!wipeArm) { wipeArm = true; b.textContent = 'Tap again to erase everything'; return; } wipe(); quiet(false); w = me = null; return menu();
       case 'reload': return location.reload();
@@ -148,14 +154,14 @@ addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.code; unlockAudio();
   if (k === 'KeyM') { toggleMute(); return; }
   if (state === 'draft') { const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(k); if (i >= 0 && offer[i]) choose(offer[i]); if (k === 'KeyR' && !e.repeat) reroll(); return; }
-  if (k === 'KeyP' || k === 'Escape') { if (state === 'play') pause(); else if (state === 'pause') resume(); return; }
+  if (k === 'KeyP' || k === 'Escape') { if (state === 'play') pause(); else if (state === 'pause' && !(k === 'Escape' && (document.fullscreenElement || performance.now() - leftFull < 400))) resume(); return; } // the Esc that leaves full screen must not also resume
   if (state === 'end' && k === 'KeyR') return start({ mode: kindOf(), diff: w.diff, map: w.map.id });
   if (state !== 'play') return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
   if (!e.repeat && (k === 'Space' || k === 'ShiftLeft' || k === 'ShiftRight')) dashQ = true; keys.add(k);
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => { keys.clear(); mouse.down = false; });
+addEventListener('blur', () => { keys.clear(); mouse.down = false; if (!touch) leave(); });
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('pointerdown', (e) => {
   unlockAudio(); if (state !== 'play') return; if (e.pointerType !== 'mouse') e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch {}

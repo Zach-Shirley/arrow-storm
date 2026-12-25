@@ -25,7 +25,7 @@ button:disabled{opacity:.5;cursor:default}
 #bDash{position:absolute;right:26px;bottom:calc(128px + env(safe-area-inset-bottom));width:78px;height:78px;border-radius:50%;background:#5a1f2bb0;touch-action:none;padding:0;font-weight:600;font-size:14px}#bDash.wait{opacity:.45}
 .stick{position:absolute;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;border:2px solid #f5e6da44;background:#f5e6da0d;display:none}.stick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:#f5e6da55}
 #ov{position:fixed;inset:0;overflow:auto;display:none;padding:max(16px,env(safe-area-inset-top)) 14px 24px;scrollbar-color:#6b2f39 #1a0c10;touch-action:pan-y}
-#ov.show{display:grid;place-items:center}#ov.shade{background:#10060ad0}#ov.menu{background:linear-gradient(#10060a8c,#10060ae0)}
+#ov.show{display:grid;place-items:center}#ov.shade{background:#10060ad0}#ov.away{cursor:pointer}#ov.away .panel{max-width:420px;text-align:center}#ov.menu{background:linear-gradient(#10060a8c,#10060ae0)}
 .panel{width:min(860px,100%);background:var(--p);border:1px solid var(--line);border-radius:22px;padding:22px}
 h1{font-size:clamp(38px,8vw,66px);line-height:1;margin:0 0 6px;letter-spacing:-.02em;font-weight:800;text-align:center;text-shadow:0 4px 24px #000}
 h2{margin:0 0 10px;font-size:25px;line-height:1.2}h3{margin:18px 0 8px;font-size:16px}

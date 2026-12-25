@@ -30,6 +30,7 @@ try {
     await shot('menu');
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('#ov').scrollWidth <= innerWidth), `${v.n}: no sideways scrolling`);
     ok(await p.evaluate(() => { const q = (s) => document.querySelector(s).getBoundingClientRect().bottom; return q('.home .go') <= innerHeight && q('.home .weapons') <= innerHeight && ![...document.querySelectorAll('.home button')].some((b) => /locked/.test(b.textContent)); }), `${v.n}: Play, mode and weapon are all on the first screen`);
+    ok(!!(await p.$('[data-a=full]')) === (v.n === 'desk'), `${v.n}: the menu ${v.n === 'desk' ? 'offers full screen' : 'has no full screen button'}`);
     await tap('[data-mode=siege]');
     await tap('[data-a=play]');
     await p.waitForSelector('.card'); await p.waitForTimeout(500); await shot('first'); ok((await p.$$('.card')).length === 3, `${v.n}: a free first upgrade`);
@@ -59,6 +60,20 @@ try {
     const s = await p.evaluate(() => ({ x: __storm.me.x, shots: __storm.me.shots }));
     ok(Math.abs(s.x - x0) > 30, `${v.n}: moved ${Math.round(s.x - x0)}`);
     ok(s.shots > 0, `${v.n}: shot ${s.shots} times`);
+    // leaving for another window pauses with a mouse; touch play carries on. Scripts can't take real focus away, so the page gets the same event.
+    const state = () => p.evaluate(() => __storm.state), leave = () => p.evaluate(() => { dispatchEvent(new Event('blur')); return __storm.state; });
+    if (v.n === 'desk') {
+      await p.keyboard.down('KeyD'); await p.mouse.down(); ok(await leave() === 'pause', 'desk: losing focus pauses'); await p.keyboard.up('KeyD'); await p.mouse.up();
+      const t = await p.evaluate(() => __storm.w.t); await p.waitForTimeout(500); ok(await p.evaluate((t) => __storm.w.t === t, t), 'desk: time stands still while away'); await shot('away');
+      await p.mouse.click(30, 400); await p.waitForTimeout(300); ok(await state() === 'play' && await p.evaluate((t) => __storm.w.t > t && !__storm.me.in.mx, t), 'desk: one click anywhere carries on, with no key stuck');
+      await leave(); await p.click('[data-a=pausemenu]'); ok(await state() === 'pause' && await p.isVisible('[data-a=full]'), 'desk: the pause menu offers full screen');
+      const full = () => p.evaluate(() => !!document.fullscreenElement);
+      await p.click('[data-a=full]'); await p.waitForFunction(() => document.fullscreenElement, null, { timeout: 4000 }).catch(() => {}); await p.waitForTimeout(300);
+      ok(await full() && await p.textContent('[data-a=full]') === 'Leave full screen', 'desk: full screen opens'); await shot('full');
+      await p.click('[data-a=resumeplay]'); await p.waitForTimeout(300); ok(await state() === 'play' && await full(), 'desk: play goes on in full screen');
+      await p.evaluate(() => document.exitFullscreen()); await p.waitForTimeout(900); ok(await state() === 'pause' && !(await full()), 'desk: leaving full screen pauses');
+      await p.keyboard.press('Escape'); await p.waitForTimeout(200); ok(await state() === 'play', 'desk: Esc still resumes');
+    } else ok(await leave() === 'play' && !(await p.$('[data-a=full]')), `${v.n}: touch play is left alone`);
     // a draft, answered with a real click
     await p.evaluate(() => { __storm.me.pending = 1; });
     await p.waitForSelector('.card'); await p.waitForTimeout(400); await shot('draft');
