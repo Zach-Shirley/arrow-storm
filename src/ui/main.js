@@ -134,7 +134,8 @@ ov.addEventListener('click', (e) => {
   else {
     const sub = (f) => { backTo = state; f(); };
     switch (d.a) {
-      case 'play': case 'again': quiet(false); return start(d.a === 'again' && w ? { mode: kindOf(), diff: w.diff, map: w.map.id } : {});
+      case 'play': if (save.mode !== 'arena' && save.siegeRun && !d.sure) { d.sure = 1; b.textContent = 'Replace saved run?'; return; } // falls through
+      case 'again': quiet(false); return start(d.a === 'again' && w ? { mode: kindOf(), diff: w.diff, map: w.map.id } : {});
       case 'resume': { const r = save.siegeRun; save.bow = r.bow; return start({ mode: r.journey ? 'journey' : 'siege', map: r.map, diff: r.diff, resume: r }); }
       case 'endless': hide(); w.over = false; w.endless = true; w.won = false; w.gap = 2; state = 'play'; lastT = performance.now(); acc = 0; return toast('No more days off', w.journey ? 'The rooms never end.' : 'The waves keep growing.', 3);
       case 'menu': quiet(false); if (state === 'pause' && w.mode === 'arena') save.runs++; w = null; me = null; store(); return menu();
